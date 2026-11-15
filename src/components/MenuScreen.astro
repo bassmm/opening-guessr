@@ -1,11 +1,13 @@
-<div>
+---
+import SlideTabs from "./SlideTabs.astro";
+---
+
+<div x-show="screen === 'menu'" x-transition.opacity.duration.200ms>
     <div class="hero min-h-screen bg-base-200 pt-16">
         <div class="hero-content text-center">
             <div class="max-w-2xl w-full min-w-0">
                 <div class="mb-12">
-                    <h1
-                        class="text-7xl font-bold text-shadow-primary text-shadow-sm text-shadow"
-                    >
+                    <h1 class="text-7xl font-bold text-shadow-primary text-shadow-sm text-shadow">
                         Opening Guessr
                     </h1>
                     <p class="py-6 text-2xl">
@@ -14,35 +16,22 @@
                 </div>
                 <div class="flex flex-col gap-6">
                     <!-- List Mode Toggle -->
-                    <div role="tablist" class="tabs tabs-box input w-full">
-                        <button
-                            role="tab"
-                            class="tab flex-1"
-                            :class="{ 'tab-active': listMode === 'difficulty' }"
-                            @click="setListMode('difficulty')"
-                        >
-                            Difficulty
-                        </button>
-                        <button
-                            role="tab"
-                            class="tab flex-1"
-                            :class="{ 'tab-active': listMode === 'popular' }"
-                            @click="setListMode('popular')"
-                        >
-                            Popularity
-                        </button>
-                        <button
-                            role="tab"
-                            class="tab flex-1"
-                            :class="{ 'tab-active': listMode === 'mal' }"
-                            @click="setListMode('mal')"
-                        >
-                            My MAL List
-                        </button>
+                    <div @select="$event.detail.value && setListMode($event.detail.value)">
+                        <SlideTabs
+                            active={"listMode"}
+                            items={[
+                                { value: "difficulty", label: "'Difficulty'" },
+                                { value: "popular", label: "'Popularity'" },
+                                { value: "mal", label: "'My MAL List'" },
+                            ]}
+                        />
                     </div>
 
                     <!-- Difficulty Selector -->
-                    <div class="join w-full border border-neutral/10 rounded-field p-0.75" x-show="listMode === 'difficulty'">
+                    <div
+                        class="join w-full border border-base-content/20 rounded-field p-0.75"
+                        x-show="listMode === 'difficulty'"
+                    >
                         <input
                             class="join-item btn btn-md btn-soft flex-1"
                             type="radio"
@@ -70,6 +59,7 @@
                     </div>
 
                     <select
+                        x-cloak
                         x-show="listMode === 'popular'"
                         class="select select-bordered select-lg w-full text-lg"
                         x-model.number="difficulty"
@@ -83,6 +73,7 @@
 
                     <!-- MAL List Loader -->
                     <div
+                        x-cloak
                         x-show="listMode === 'mal'"
                         class="flex flex-col gap-3"
                     >
@@ -103,28 +94,31 @@
                                 <span x-show="!malLoading">Load</span>
                                 <span
                                     x-show="malLoading"
-                                    class="loading loading-spinner"></span>
+                                    class="loading loading-spinner"
+                                ></span>
                             </button>
                         </div>
                         <p
+                            x-cloak
                             x-show="malProgress"
                             class="text-sm opacity-75"
                             x-text="malProgress"
-                        >
-                        </p>
+                        ></p>
                         <p
+                            x-cloak
                             x-show="malError"
                             class="text-error text-sm"
                             x-text="malError"
-                        >
-                        </p>
+                        ></p>
                         <div
                             x-show="malPool.length > 0 && !malLoading"
                             class="text-sm opacity-75 flex items-center justify-between px-1"
                         >
                             <span>
                                 Openings found:
-                                <span class="font-bold" x-text="malPool.length"
+                                <span
+                                    class="font-bold"
+                                    x-text="malPool.length"
                                 ></span>
                             </span>
                             <button
@@ -138,19 +132,29 @@
                     </div>
 
                     <!-- Optional Genre Filter Multi-Select Collapse -->
-                    <details
-                        class="collapse collapse-arrow border border-base-content/20 bg-base-100 rounded-box text-left w-full max-w-full overflow-hidden"
+                    <div
+                        class="collapse collapse-arrow border border-base-content/20 bg-base-100 rounded-box text-left w-full max-w-[calc(var(--container-xl)-18px)] overflow-hidden"
+                        x-data="{ genreOpen: false }"
+                        :class="{ 'collapse-open': genreOpen }"
                     >
-                        <summary class="collapse-title">
+                        <button
+                            type="button"
+                            class="collapse-title w-full text-left"
+                            :aria-expanded="genreOpen"
+                            aria-controls="genre-filter"
+                            @click="genreOpen = !genreOpen"
+                        >
                             Filter by Genre (Optional)
                             <template x-if="selectedGenres.length > 0">
                                 <span
                                     class="badge badge-primary ml-2"
-                                    x-text="selectedGenres.length"></span>
+                                    x-text="selectedGenres.length"
+                                ></span>
                             </template>
-                        </summary>
+                        </button>
                         <div
-                            class="collapse-content flex flex-wrap gap-2 pt-2 justify-start max-h-60 overflow-y-auto overflow-x-hidden"
+                            id="genre-filter"
+                            class="collapse-content flex flex-wrap gap-2 justify-start max-h-60 overflow-y-auto overflow-x-hidden"
                         >
                             <template x-for="g in activeGenres" :key="g.name">
                                 <button
@@ -162,18 +166,28 @@
                                     <span x-text="g.name"></span>
                                     <span
                                         class="opacity-60 text-xs"
-                                        x-text="'(' + g.count + ')'"></span>
+                                        x-text="'(' + g.count + ')'"
+                                    ></span>
                                 </button>
                             </template>
                         </div>
-                    </details>
+                    </div>
 
                     <!-- Live Pool Status Indicator -->
                     <div class="text-sm opacity-75 flex justify-between px-1">
                         <span>Matching anime in pool:</span>
-                        <span class="font-bold" x-text="filteredPoolCount"
+                        <span
+                            class="font-bold"
+                            x-text="filteredPoolCount"
                         ></span>
                     </div>
+
+                    <p
+                        x-cloak
+                        x-show="dataError"
+                        class="text-error text-sm text-center"
+                        x-text="dataError"
+                    ></p>
 
                     <button
                         class="btn btn-primary btn-block btn-lg text-lg"
@@ -181,15 +195,19 @@
                         :disabled="loading || malLoading || filteredPoolCount < totalRounds"
                     >
                         <span x-show="!loading">Start Game</span>
-                        <span x-show="loading" class="loading loading-spinner"
+                        <span
+                            x-cloak
+                            x-show="loading"
+                            class="loading loading-spinner"
                         ></span>
                     </button>
 
-                    <a href="/anime/" class="btn btn-soft btn-primary"
-                        >Browse Anime Directory</a
-                    >
+                    <a href="/anime/" class="btn btn-soft btn-primary">
+                        Browse Anime Directory
+                    </a>
 
                     <p
+                        x-cloak
                         x-show="filteredPoolCount < totalRounds && (listMode === 'mal' ? malPool.length > 0 : dataset.length > 0)"
                         class="text-error text-sm text-center"
                     >
@@ -209,9 +227,8 @@
                     </p>
                 </div>
                 <div class="mt-12 text-lg opacity-60">
-                    <p
-                        x-text="'5 rounds · Audio mode: ' + pointsAudio + ' pts · Video mode: ' + pointsVideo + ' pts'"
-                    >
+                    <p x-text="'5 rounds · Audio mode: ' + pointsAudio + ' pts · Video mode: ' + pointsVideo + ' pts'">
+                        5 rounds · Audio mode: 1000 pts · Video mode: 500 pts
                     </p>
                     <div class="flex gap-4 justify-center mt-4">
                         <kbd class="kbd kbd-lg">Enter</kbd>

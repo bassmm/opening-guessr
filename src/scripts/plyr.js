@@ -4,18 +4,17 @@
 // imports (even dynamic ones) into a render-blocking <link> in the page head.
 import plyrCssUrl from "plyr/dist/plyr.css?url";
 
-let plyrCssLoaded = false;
+let plyrCssPromise = null;
 
 function loadPlyrCss() {
-  if (plyrCssLoaded) return Promise.resolve();
-  plyrCssLoaded = true;
-  return new Promise((resolve) => {
+  plyrCssPromise ??= new Promise((resolve) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = plyrCssUrl;
     link.onload = resolve;
     document.head.appendChild(link);
   });
+  return plyrCssPromise;
 }
 
 export function preloadPlyr() {

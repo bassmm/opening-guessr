@@ -10,22 +10,35 @@
             <input
                 tabindex="0"
                 type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                :aria-expanded="searchResults.length > 0"
+                :aria-activedescendant="searchHighlight !== null ? 'suggestion-' + searchHighlight : null"
                 class="input input-bordered w-full"
                 :class="{ 'input-error': invalidGuess }"
                 placeholder="Type anime name..."
                 x-model="guess"
                 @input="filterSearch(); invalidGuess = false"
-                @keydown.enter.prevent="submitAnswer()"
-                @keydown.escape="searchResults = []"
-                @click.outside="searchResults = []"
+                @keydown.enter.prevent="searchEnter()"
+                @keydown.arrow-down.prevent="moveHighlight(1)"
+                @keydown.arrow-up.prevent="moveHighlight(-1)"
+                @keydown.escape="closeSearch()"
+                @click.outside="closeSearch()"
                 x-ref="searchInput"
             />
             <ul
                 tabindex="-1"
+                role="listbox"
                 class="dropdown-content bg-base-100 rounded-box z-10 w-full shadow-lg max-h-60 overflow-auto"
             >
-                <template x-for="result in searchResults" :key="result.name">
+                <template
+                    x-for="(result, i) in searchResults"
+                    :key="result.name">
                     <li
+                        role="option"
+                        :id="'suggestion-' + i"
+                        :aria-selected="i === searchHighlight"
+                        :class="{ 'bg-base-200': i === searchHighlight }"
                         class="cursor-pointer px-4 py-2 hover:bg-base-200"
                         @click="selectGuess(result)"
                     >

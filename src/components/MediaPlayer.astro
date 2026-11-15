@@ -1,36 +1,78 @@
 <div class="text-center text-sm opacity-50 w-full" x-show="!answered">
-    <span
-        x-text="mode === 'audio' ? 'Listen to the opening (' + (videoUnlocked ? pointsVideo : pointsAudio) + ' pts)' : 'Watch the blurred opening (' + pointsVideo + ' pts)'"
-    ></span>
+    <span x-text="mode === 'audio' ? 'Listen to the opening (' + (videoUnlocked ? pointsVideo : pointsAudio) + ' pts)' : 'Watch the blurred opening (' + pointsVideo + ' pts)'"></span>
 </div>
 
 <div class="w-full">
-    <div class="rounded-box">
+    <div
+        class="relative rounded-box"
+        x-show="mode === 'audio' && !fullOpening"
+        x-transition.duration.200ms
+    >
+        <div
+            class="skeleton p-8 absolute inset-0 rounded-box"
+            x-cloak
+            x-show="playerLoading && mode === 'audio'"
+        ></div>
         <audio
             x-show="mode === 'audio' && !fullOpening"
             :src="current?.audio"
             x-ref="audioPlayer"
+            preload="auto"
             controls
             class="w-full"
-            x-init="initPlyr('audio')"></audio>
+            x-init="initPlyr('audio')"
+            @play="armStuckCheck()"
+            @playing="clearStuck()"
+        ></audio>
     </div>
     <div
-        x-show="mode === 'video' || fullOpening"
-        class="relative rounded-box"
+        class="grid transition-[grid-template-rows] duration-200 ease-out overflow-hidden"
+        :class="mode === 'video' || fullOpening ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
     >
-        <video
-            :src="current?.video"
-            x-ref="videoPlayer"
-            preload="metadata"
-            controls
-            playsinline
-            disablepictureinpicture
-            class="w-full"
-            :class="{ 'blur-[9px]': !answered && !fullOpening }"
-            x-init="initPlyr('video')"
-            @seeking="clampSeek($el)"
-            @timeupdate="stopAtEnd($el)"
-            @play="restartIfNearEnd($el)"></video>
+        <div class="min-h-0">
+            <div
+                x-show="mode === 'video' || fullOpening"
+                x-transition.duration.200ms
+                class="relative rounded-box aspect-video"
+            >
+                <div
+                    class="skeleton absolute inset-0 rounded-box"
+                    x-cloak
+                    x-show="playerLoading && mode === 'video'"
+                ></div>
+                <video
+                    :src="current?.video"
+                    x-ref="videoPlayer"
+                    preload="metadata"
+                    controls
+                    playsinline
+                    disablepictureinpicture
+                    class="w-full object-contain"
+                    :class="{ 'blur-[9px]': !answered && !fullOpening }"
+                    x-init="initPlyr('video')"
+                    @seeking="clampSeek($el)"
+                    @timeupdate="stopAtEnd($el)"
+                    @play="restartIfNearEnd($el); armStuckCheck()"
+                    @playing="clearStuck()"
+                ></video>
+            </div>
+        </div>
+    </div>
+    <div
+        class="alert alert-warning alert-soft alert-horizontal mt-2 text-sm flex justify-between items-center"
+        x-cloak
+        x-show="mediaStuck"
+        x-transition.duration.200ms
+        role="status"
+    >
+        <span x-text="(mode === 'audio' && !fullOpening ? 'Audio' : 'Video') + ' not playing?'"></span>
+        <button
+            class="btn btn-sm btn-warning"
+            type="button"
+            @click="retryMedia()"
+        >
+            Refresh
+        </button>
     </div>
     <p
         class="text-base opacity-50 text-center mt-2"

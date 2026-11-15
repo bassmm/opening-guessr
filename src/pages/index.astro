@@ -14,12 +14,21 @@ import ResultScreen from "../components/ResultScreen.astro";
     description="Play a free anime opening quiz. Listen to anime theme songs, guess the anime, and test your knowledge with Opening Guessr."
 >
     <div x-data="game()" class="min-h-screen flex flex-col">
-        <template x-if="screen === 'menu'">
-            <MenuScreen />
-        </template>
+        <div
+            x-show="!appReady"
+            class="fixed inset-0 z-50 bg-base-200 flex items-center justify-center"
+        >
+            <p class="text-lg animate-pulse [animation-duration:2.5s]">
+                Loading...
+            </p>
+        </div>
+        <MenuScreen />
 
         <template x-if="screen === 'playing'">
-            <div class="min-h-screen bg-base-200 flex flex-col">
+            <div
+                x-transition.opacity.duration.200ms
+                class="min-h-screen bg-base-200 flex flex-col"
+            >
                 <GameNavbar />
 
                 <div
@@ -27,7 +36,7 @@ import ResultScreen from "../components/ResultScreen.astro";
                 >
                     <MediaPlayer />
                     <ModeToggle />
-                    <div x-show="!answered" class="w-full">
+                    <div x-show="!answered" x-transition.duration.200ms class="w-full">
                         <SearchInput />
                     </div>
 
@@ -43,5 +52,6 @@ import ResultScreen from "../components/ResultScreen.astro";
 </Layout>
 
 <script>
+    import "../scripts/slide-tabs.js";
     import "../scripts/game.js";
 </script>

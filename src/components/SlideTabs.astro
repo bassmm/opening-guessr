@@ -1,0 +1,91 @@
+---
+export interface SlideTab {
+    value: string;
+    label: string;
+    labelFull?: string;
+    points?: string;
+    disabled?: string;
+    icon?: string;
+}
+
+interface Props {
+    items: SlideTab[];
+    /** Alpine expression resolving to the active value, e.g. "mode". */
+    active: string;
+}
+
+const { items, active } = Astro.props;
+const isActive = (value: string) => `${active} === '${value}'`;
+const refFor = (value: string) => `tab-${value}`;
+const dim = (value: string) =>
+    `${isActive(value)} ? 'opacity-100' : 'opacity-60'`;
+const xData = () => `slideTabs({ active: () => (${active}) })`;
+const tabindex = (value: string) => `${isActive(value)} ? 0 : -1`;
+const pointerdown = (value: string) => `aim($event, '${value}')`;
+const pointerup = (value: string) => `commit($event, '${value}')`;
+const clickActivate = (value: string) => `activate($event, '${value}')`;
+---
+
+<div>
+    <div
+        role="tablist"
+        class="tabs tabs-box border border-base-content/20 relative flex w-full flex-nowrap"
+        x-data={xData()}
+        @pointerup="settle()"
+        @pointerleave="cancel()"
+        @pointercancel="cancel()"
+        @keydown.arrow-right.prevent="focusStep(1)"
+        @keydown.arrow-left.prevent="focusStep(-1)"
+    >
+        <div
+            x-ref="thumb"
+            aria-hidden="true"
+            style="left: 0; width: 0; background-color: var(--tab-bg, var(--color-base-100)); border-radius: var(--radius-field); box-shadow: 0 1px oklch(100% 0 0 / calc(var(--depth) * .1)) inset, 0 1px 1px -1px color-mix(in oklab, var(--color-neutral) calc(var(--depth) * 50%), #0000), 0 1px 6px -4px color-mix(in oklab, var(--color-neutral) calc(var(--depth) * 100%), #0000)"
+            class="pointer-events-none absolute top-1 bottom-1 z-0"
+        ></div>
+        {items.map((item) => (
+            <button
+                type="button"
+                role="tab"
+                class="tab relative z-10 flex-1 flex-nowrap gap-1 bg-transparent shadow-none"
+                x-ref={refFor(item.value)}
+                :aria-selected={isActive(item.value)}
+                :tabindex={tabindex(item.value)}
+                :disabled={item.disabled}
+                @pointerdown={pointerdown(item.value)}
+                @pointerup={pointerup(item.value)}
+                @click={clickActivate(item.value)}
+            >
+                {item.icon && (
+                    <span
+                        class="inline-flex items-center"
+                        :class={dim(item.value)}
+                    >
+                        <i :class={item.icon}></i>
+                    </span>
+                )}
+                <span
+                    class="hidden whitespace-nowrap text-base-content sm:inline"
+                    :class={dim(item.value)}
+                    x-text={item.labelFull ?? item.label}
+                ></span>
+                <span
+                    class="whitespace-nowrap text-base-content sm:hidden"
+                    :class={dim(item.value)}
+                    x-text={item.label}
+                ></span>
+                {item.points && (
+                    <span
+                        class="whitespace-nowrap text-sm text-base-content opacity-60"
+                        x-text={item.points}
+                    ></span>
+                )}
+                {item.points && (
+                    <span class="whitespace-nowrap text-xs text-base-content opacity-70">
+                        pts
+                    </span>
+                )}
+            </button>
+        ))}
+    </div>
+</div>

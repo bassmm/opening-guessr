@@ -1,6 +1,7 @@
 ---
 import { SEO } from "astro-seo";
 import "../styles/global.css";
+import geistPixel from "@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2?url";
 
 export interface Props {
     title?: string;
@@ -49,6 +50,11 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
         />
         <meta name="apple-mobile-web-app-title" content="OpGuessr" />
         <link rel="manifest" href="/site.webmanifest?v=20261001" />
+        <link rel="preconnect" href="https://v.animethemes.moe" crossorigin />
+        <link rel="preconnect" href="https://a.animethemes.moe" crossorigin />
+        <link rel="dns-prefetch" href="https://v.animethemes.moe" />
+        <link rel="dns-prefetch" href="https://a.animethemes.moe" />
+        <link rel="preload" href={geistPixel} as="font" type="font/woff2" crossorigin />
         <SEO
             title={title}
             description={description}

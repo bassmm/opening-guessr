@@ -1,11 +1,12 @@
 import { loadMalPool } from "./mal-pool.js";
 import { readCache, writeEntry } from "./cover-cache.js";
 import { fetchCover } from "./cover-fetch.js";
-import { countGenres, filterPool, matchTitles, shuffle } from "./pool-utils.js";
+import { countGenres, filterPool, matchTitles, shuffle, titlesEqual } from "./pool-utils.js";
 import { initPlyr as createPlyr, preloadPlyr, CLIP_START, CLIP_END } from "./plyr.js";
 
 const POINTS_AUDIO = 1000;
 const POINTS_VIDEO = 500;
+const whenIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1000));
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("game", () => ({
@@ -27,12 +28,17 @@ document.addEventListener("alpine:init", () => {
     current: null,
     guess: "",
     searchResults: [],
+    searchHighlight: null,
     answered: false,
     isCorrect: null,
     correctTitle: "",
     results: [],
     highScore: 0,
     loading: false,
+    dataError: "",
+    playerLoading: false,
+    mediaStuck: false,
+    appReady: false,
     invalidGuess: false,
     coverUrl: null,
     coverLoading: false,
@@ -50,13 +56,31 @@ document.addEventListener("alpine:init", () => {
       this.highScore = parseInt(
         localStorage.getItem("openingGuessr_highScore") || "0"
       );
-      fetch("/data/openings.json")
-        .then((r) => r.json())
+      // Menu only needs rank + genres, so load the small meta file.
+      // Full entries (video/audio/titles) load on Start.
+      // Fall back to openings.json for stale deploys without the meta file.
+      const dataReady = fetch("/data/openings-meta.json")
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .catch(() => fetch("/data/openings.json").then((r) => r.json()))
         .then((data) => {
           this.dataset = data;
           this.genres = countGenres(data).filter((g) => g.count > 50);
+          whenIdle(() => this.ensureFullDataset().catch(() => {}));
         })
-        .catch(() => {});
+        .catch(() => {
+          this.dataError = "Failed to load game data. Please refresh.";
+        });
+      const fontsReady = Promise.all([
+        document.fonts.load('400 16px "Geist Pixel"'),
+        document.fonts.load('700 16px "Geist Pixel"'),
+        document.fonts.load('16px "Phosphor"'),
+      ]).catch(() => {});
+      Promise.race([
+        Promise.all([dataReady, fontsReady]),
+        new Promise((resolve) => setTimeout(resolve, 8000)),
+      ]).then(() => {
+        this.appReady = true;
+      });
       this.$watch("mode", (val, old) => {
         if (val === old) return;
         if (this.fullOpening) return;
@@ -155,6 +179,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     resetMedia() {
+      this.clearStuck();
       if (window.__plyr) {
         window.__plyr.destroy();
         window.__plyr = null;
@@ -169,7 +194,26 @@ document.addEventListener("alpine:init", () => {
       });
     },
 
+    armStuckCheck() {
+      clearTimeout(this._stuckTimer);
+      this._stuckTimer = setTimeout(() => {
+        this.mediaStuck = true;
+      }, 4000);
+    },
+
+    clearStuck() {
+      clearTimeout(this._stuckTimer);
+      this.mediaStuck = false;
+    },
+
+    retryMedia() {
+      const isVideo = this.mode === "video" || this.fullOpening;
+      this.$refs[isVideo ? "videoPlayer" : "audioPlayer"].load();
+      this.initPlyr(isVideo ? "video" : "audio");
+    },
+
     initPlyr(type) {
+      this.clearStuck();
       if (type === "audio") {
         if (this.mode !== "audio") return;
         if (this.fullOpening) return;
@@ -181,7 +225,11 @@ document.addEventListener("alpine:init", () => {
       this.$nextTick(() => {
         const el = this.$refs[key];
         if (!el) return;
-        createPlyr(el, type, { clip: !this.fullOpening });
+        el.preload = "auto"; // resetMedia() sets "none"; restore so clips buffer eagerly
+        this.playerLoading = true;
+        createPlyr(el, type, { clip: !this.fullOpening }).then(() => {
+          this.playerLoading = false;
+        });
         if (type === "audio") {
           this.setVideoPreload();
         }
@@ -209,7 +257,9 @@ document.addEventListener("alpine:init", () => {
       const videoEl = this.$refs.videoPlayer;
       if (!videoEl || videoEl.dataset.preloadArmed) return;
       videoEl.dataset.preloadArmed = "1";
-      videoEl.preload = "metadata";
+      // Buffer from the clip start (25s), not 0s, so unlocking video plays instantly.
+      videoEl.preload = "auto";
+      videoEl.load();
       const bufferFromStart = () => {
         if (videoEl.currentTime < CLIP_START) {
           videoEl.currentTime = CLIP_START;
@@ -224,6 +274,21 @@ document.addEventListener("alpine:init", () => {
       }
     },
 
+    // Warm the next round's audio while the current round plays.
+    prefetchNext() {
+      try {
+        const next = this.rounds[this.round]; // round is 1-based
+        if (!next?.audio) return;
+        if (!this._prefetchEl) {
+          this._prefetchEl = new Audio();
+          this._prefetchEl.preload = "auto";
+        }
+        if (this._prefetchEl.src !== next.audio) {
+          this._prefetchEl.src = next.audio;
+        }
+      } catch {}
+    },
+
     switchToVideo() {
       if (!this.videoUnlocked) {
         this.videoUnlocked = true;
@@ -233,6 +298,7 @@ document.addEventListener("alpine:init", () => {
 
     openFullOpening() {
       this.fullOpening = true;
+      this.clearStuck();
       this.$nextTick(() => {
         const video = this.$refs.videoPlayer;
         if (!video) return;
@@ -242,14 +308,34 @@ document.addEventListener("alpine:init", () => {
       });
     },
 
-    startGame() {
+    async ensureFullDataset() {
+      if (this.dataset.length && this.dataset[0]?.video !== undefined) {
+        return this.dataset;
+      }
+      this._fullDataset ??= fetch("/data/openings.json")
+        .then((r) => {
+          if (!r.ok) throw new Error("Failed to load data");
+          return r.json();
+        })
+        .then((data) => {
+          this.dataset = data;
+          this.genres = countGenres(data).filter((g) => g.count > 50);
+          return data;
+        })
+        .catch((e) => {
+          this._fullDataset = null;
+          throw e;
+        });
+      return this._fullDataset;
+    },
+
+    async startGame() {
       preloadPlyr();
       this.resetMedia();
       this.loading = true;
+      this.dataError = "";
 
       const run = (data) => {
-        if (this.listMode !== "mal") this.dataset = data;
-
         const { rankMin, rankMax } = this.rankBounds;
         this.pool = filterPool(data, {
           rankMin,
@@ -258,7 +344,8 @@ document.addEventListener("alpine:init", () => {
         });
 
         if (this.pool.length < this.totalRounds) {
-          alert("Not enough anime in this difficulty. Try a larger pool.");
+          this.dataError =
+            "Not enough anime match your criteria (need at least 5). Try broadening your filters.";
           this.loading = false;
           return;
         }
@@ -276,27 +363,28 @@ document.addEventListener("alpine:init", () => {
         this.screen = "playing";
         this.loading = false;
         this.coverUrl = null;
+        this.prefetchNext();
       };
 
       if (this.listMode === "mal") {
         run(this.malPool);
-      } else if (this.dataset.length) {
-        run(this.dataset);
       } else {
-        fetch("/data/openings.json")
-          .then((r) => {
-            if (!r.ok) throw new Error("Failed to load data");
-            return r.json();
-          })
-          .then((data) => run(data))
-          .catch(() => {
-            alert("Failed to load game data. Please try again.");
-            this.loading = false;
-          });
+        try {
+          run(await this.ensureFullDataset());
+        } catch {
+          this.dataError = "Failed to load game data. Please try again.";
+          this.loading = false;
+        }
       }
     },
 
     filterSearch() {
+      clearTimeout(this._searchTimer);
+      this._searchTimer = setTimeout(() => this.searchNow(), 120);
+    },
+
+    searchNow() {
+      this.searchHighlight = null;
       if (!this.guess.trim()) {
         this.searchResults = [];
         return;
@@ -323,17 +411,43 @@ document.addEventListener("alpine:init", () => {
     selectGuess(result) {
       this.guess = result.name;
       this.searchResults = [];
+      this.searchHighlight = null;
       this.invalidGuess = false;
       this.submitAnswer();
     },
 
+    closeSearch() {
+      this.searchResults = [];
+      this.searchHighlight = null;
+    },
+
+    moveHighlight(dir) {
+      const last = this.searchResults.length - 1;
+      if (last < 0) return;
+      if (this.searchHighlight === null) {
+        this.searchHighlight = dir > 0 ? 0 : last;
+      } else {
+        this.searchHighlight = Math.min(
+          Math.max(this.searchHighlight + dir, 0),
+          last
+        );
+      }
+    },
+
+    searchEnter() {
+      const result = this.searchResults[this.searchHighlight];
+      if (result) {
+        this.selectGuess(result);
+      } else {
+        this.submitAnswer();
+      }
+    },
+
     isValidGuess(text) {
       if (!text.trim()) return false;
-      const q = text.trim().toLowerCase();
-      return this.pool.some((a) => {
-        const titles = a.titles || [a.name];
-        return titles.some((t) => (t || "").toLowerCase() === q);
-      });
+      return this.pool.some((a) =>
+        (a.titles || [a.name]).some((t) => titlesEqual(t, text))
+      );
     },
 
     submitAnswer() {
@@ -347,9 +461,8 @@ document.addEventListener("alpine:init", () => {
           return;
         }
         this.invalidGuess = false;
-        const q = this.guess.trim().toLowerCase();
         const titles = this.current.titles || [this.current.name];
-        this.isCorrect = titles.some((t) => (t || "").toLowerCase() === q);
+        this.isCorrect = titles.some((t) => titlesEqual(t, this.guess));
       }
       this.answered = true;
       this.correctTitle = this.current.name;
@@ -365,6 +478,7 @@ document.addEventListener("alpine:init", () => {
         title: this.current.name,
       });
       this.searchResults = [];
+      this.searchHighlight = null;
       const malId = this.current.mal_id;
       const cached = readCache()[malId];
       if (cached) {
@@ -408,6 +522,7 @@ document.addEventListener("alpine:init", () => {
       this.resetMedia();
       this.coverUrl = null;
       this.fullOpening = false;
+      this.prefetchNext();
       this.$nextTick(() => this.initPlyr("audio"));
     },
 

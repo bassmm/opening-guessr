@@ -48,6 +48,19 @@ async function main() {
   );
   fs.mkdirSync(outDir, { recursive: true });
 
+  // Skip refetch on every build: openings change slowly, APIs are flaky.
+  // Refresh if older than 7 days or FORCE_REFRESH=1.
+  const outFile = path.join(outDir, "openings.json");
+  if (!process.env.FORCE_REFRESH) {
+    try {
+      const stat = fs.statSync(outFile);
+      if (Date.now() - stat.mtimeMs < 7 * 24 * 60 * 60 * 1000) {
+        console.log("openings.json is fresh (<7d), skipping fetch.");
+        return;
+      }
+    } catch {}
+  }
+
   const totalPages = Math.ceil(TOTAL / PER_PAGE);
   const allResults = [];
 
@@ -134,6 +147,13 @@ async function main() {
     .sort((a, b) => (a.rank || 999999) - (b.rank || 999999))
     .slice(0, TOTAL);
   fs.writeFileSync(path.join(outDir, "openings.json"), JSON.stringify(final));
+  // Small file for the menu: pool counts + genre filter need only rank/genres.
+  const meta = final.map((a) => ({
+    mal_id: a.mal_id,
+    rank: a.rank,
+    genres: a.genres,
+  }));
+  fs.writeFileSync(path.join(outDir, "openings-meta.json"), JSON.stringify(meta));
   console.log(`\nDone! ${final.length} openings saved (${skipped} skipped)`);
 }
 

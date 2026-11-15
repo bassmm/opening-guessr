@@ -1,5 +1,22 @@
 // Shared pool/search helpers for the game and the anime directory.
 
+// Normalized form for forgiving matching: lowercase, strip diacritics,
+// punctuation -> space, collapse whitespace.
+export function normalizeTitle(s) {
+  return (s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function titlesEqual(a, b) {
+  const na = normalizeTitle(a);
+  return na !== "" && na === normalizeTitle(b);
+}
+
 export function countGenres(list) {
   const counts = {};
   list.forEach((a) =>
@@ -33,12 +50,19 @@ export function filterPool(
   });
 }
 
+const normalizedTitles = new WeakMap();
+
+function titleKeys(a) {
+  if (!normalizedTitles.has(a)) {
+    normalizedTitles.set(a, (a.titles || [a.name]).map(normalizeTitle));
+  }
+  return normalizedTitles.get(a);
+}
+
 export function matchTitles(pool, query) {
-  const q = query.toLowerCase();
-  return pool.filter((a) => {
-    const titles = a.titles || [a.name];
-    return titles.some((t) => (t || "").toLowerCase().includes(q));
-  });
+  const q = normalizeTitle(query);
+  if (!q) return [];
+  return pool.filter((a) => titleKeys(a).some((t) => t.includes(q)));
 }
 
 export function shuffle(arr) {

@@ -6,12 +6,13 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "prebuild": "node src/data/fetch-openings.mjs",
+    "prebuild": "node src/data/ensure-openings.mjs",
     "predev": "node src/data/ensure-openings.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/alpinejs": "^1.0.0",

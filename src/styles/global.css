@@ -23,6 +23,10 @@ html {
   border-radius: var(--radius-box);
 }
 
+.plyr--video {
+  height: 100%;
+}
+
 .plyr.plyr--audio {
   --plyr-audio-controls-background: var(--color-base-100);
   --plyr-audio-control-color: var(--color-base-content);
