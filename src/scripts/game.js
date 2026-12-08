@@ -480,8 +480,12 @@ document.addEventListener("alpine:init", () => {
       this.searchResults = [];
       this.searchHighlight = null;
       const malId = this.current.mal_id;
+      const embedded = this.current.cover;
       const cached = readCache()[malId];
-      if (cached) {
+      if (embedded) {
+        this.coverUrl = embedded;
+        writeEntry(malId, embedded);
+      } else if (cached) {
         this.coverUrl = cached;
       } else {
         this.coverLoading = true;

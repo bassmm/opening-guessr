@@ -55,6 +55,12 @@ document.addEventListener("alpine:init", () => {
         },
 
         async fetchCovers(items) {
+            for (const a of items) {
+                if (a.cover && !(a.mal_id in this.covers)) {
+                    this.covers[a.mal_id] = a.cover;
+                    writeEntry(a.mal_id, a.cover);
+                }
+            }
             const missing = items.filter((a) => !(a.mal_id in this.covers));
             if (missing.length === 0) return;
             try {

@@ -26,7 +26,7 @@ export default async (req) => {
   const entries = [];
   let url =
     `${MAL_API}/users/${encodeURIComponent(username)}/animelist` +
-    `?fields=list_status,genres&limit=1000&nsfw=true`;
+    `?fields=list_status,genres,main_picture&limit=1000&nsfw=true`;
 
   for (let page = 0; page < MAX_PAGES && url; page++) {
     let res;
@@ -54,6 +54,7 @@ export default async (req) => {
       entries.push({
         mal_id: item.node?.id,
         title: item.node?.title,
+        cover: item.node?.main_picture?.large || item.node?.main_picture?.medium || null,
         genres: (item.node?.genres || []).map((g) => g.name),
       });
     }

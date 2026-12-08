@@ -122,6 +122,12 @@ async function main() {
           score: anime.score,
           year: anime.year,
           genres: extractGenres(anime),
+          cover:
+            anime.images?.webp?.large_image_url ||
+            anime.images?.jpg?.large_image_url ||
+            anime.images?.webp?.image_url ||
+            anime.images?.jpg?.image_url ||
+            null,
           slug: entry.slug,
           video: entry.video,
           audio: entry.audio,

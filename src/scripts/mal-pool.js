@@ -38,6 +38,7 @@ export async function resolveOpenings(entries, onProgress) {
         name_english: themeData.title?.english || null,
         titles: collectTitles(themeData, entry.title),
         genres: entry.genres || [],
+        cover: entry.cover || null,
         slug: op.slug,
         video: op.video,
         audio: op.audio,

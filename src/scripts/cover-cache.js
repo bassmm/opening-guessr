@@ -1,5 +1,5 @@
 const KEY = "opguessr:covers:v1";
-const TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TTL_MS = 90 * 24 * 60 * 60 * 1000; // Covers are effectively immutable.
 
 function safeStorage() {
     try {

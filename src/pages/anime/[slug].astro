@@ -66,7 +66,7 @@ const roundedHalf =
                             <img
                                 id="anime-cover"
                                 data-mal-id={anime.mal_id}
-                                src={cachedCover ?? undefined}
+                                src={anime.cover ?? cachedCover ?? undefined}
                                 alt={displayName}
                                 @load="loaded = true"
                                 class="absolute inset-0 h-full w-full object-cover rounded-box shadow-lg transition-opacity"
@@ -227,7 +227,7 @@ const roundedHalf =
                                     <video
                                         id="anime-video"
                                         src={anime.video}
-                                        poster={cachedCover ?? undefined}
+                                        poster={anime.cover ?? cachedCover ?? undefined}
                                         preload="metadata"
                                         controls
                                         class="w-full"
@@ -257,9 +257,13 @@ const roundedHalf =
 
         const img = document.getElementById("anime-cover");
         const malId = parseInt(img.getAttribute("data-mal-id"), 10);
+        const builtCover = img.getAttribute("src");
         const cached = readCache()[malId];
-        if (cached && !img.getAttribute("src")) img.src = cached;
-        if (!cached) {
+        if (builtCover) {
+            writeEntry(malId, builtCover);
+        } else if (cached) {
+            img.src = cached;
+        } else {
             fetchCover(malId)
                 .then((url) => {
                     if (url) {
