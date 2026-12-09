@@ -40,11 +40,13 @@ export async function fetchWithRetry(url, opts = {}, retries = MAX_RETRIES) {
     try {
       const res = await fetch(url, { headers: H, ...opts });
       if (res.ok) return res;
-      if (res.status === 429) {
-        await sleep(2000 * (i + 1));
-        continue;
+      // The API intermittently returns 503s (and 408/429 under load):
+      // retry those with backoff instead of giving up immediately.
+      const retryable = res.status === 408 || res.status === 429 || res.status >= 500;
+      if (!retryable) return null;
+      if (i < retries - 1) {
+        await sleep(res.status === 429 ? 2000 * (i + 1) : 1000 * (i + 1));
       }
-      return null;
     } catch {
       if (i < retries - 1) await sleep(1000 * (i + 1));
     }

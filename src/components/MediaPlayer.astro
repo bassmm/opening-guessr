@@ -7,6 +7,7 @@
         class="relative rounded-box"
         x-show="mode === 'audio' && !fullOpening"
         x-transition.duration.200ms
+        @click="notePlayIntent('audio', $event)"
     >
         <div
             class="skeleton p-8 absolute inset-0 rounded-box"
@@ -21,8 +22,14 @@
             controls
             class="w-full"
             x-init="initPlyr('audio')"
-            @play="armStuckCheck()"
-            @playing="clearStuck()"
+            @play="onMediaPlay('audio')"
+            @playing="onMediaPlaying('audio')"
+            @pause="onMediaPause('audio')"
+            @loadedmetadata="onMediaLoaded('audio')"
+            @canplay="onMediaLoaded('audio')"
+            @error="onMediaError('audio')"
+            @waiting="armStuckCheck()"
+            @stalled="armStuckCheck()"
         ></audio>
     </div>
     <div
@@ -34,6 +41,7 @@
                 x-show="mode === 'video' || fullOpening"
                 x-transition.duration.200ms
                 class="relative rounded-box aspect-video"
+                @click="notePlayIntent('video', $event)"
             >
                 <div
                     class="skeleton absolute inset-0 rounded-box"
@@ -52,8 +60,14 @@
                     x-init="initPlyr('video')"
                     @seeking="clampSeek($el)"
                     @timeupdate="stopAtEnd($el)"
-                    @play="restartIfNearEnd($el); armStuckCheck()"
-                    @playing="clearStuck()"
+                    @play="restartIfNearEnd($el); onMediaPlay('video')"
+                    @playing="onMediaPlaying('video')"
+                    @pause="onMediaPause('video')"
+                    @loadedmetadata="onMediaLoaded('video')"
+                    @canplay="onMediaLoaded('video')"
+                    @error="onMediaError('video')"
+                    @waiting="armStuckCheck()"
+                    @stalled="armStuckCheck()"
                 ></video>
             </div>
         </div>
