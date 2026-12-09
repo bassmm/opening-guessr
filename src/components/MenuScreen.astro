@@ -4,7 +4,7 @@ import SlideTabs from "./SlideTabs.astro";
 
 <div x-show="screen === 'menu'" x-transition.opacity.duration.200ms>
     <div class="hero min-h-screen bg-base-200 pt-16">
-        <div class="hero-content text-center">
+        <div class="hero-content w-full max-w-[571px] text-center">
             <div class="max-w-2xl w-full min-w-0">
                 <div class="mb-12">
                     <h1 class="text-7xl font-bold text-shadow-primary text-shadow-sm text-shadow">
@@ -22,18 +22,18 @@ import SlideTabs from "./SlideTabs.astro";
                             items={[
                                 { value: "difficulty", label: "'Difficulty'" },
                                 { value: "popular", label: "'Popularity'" },
-                                { value: "mal", label: "'My MAL List'" },
+                                { value: "mylist", label: "'My List'" },
                             ]}
                         />
                     </div>
 
                     <!-- Difficulty Selector -->
                     <div
-                        class="join w-full border border-base-content/20 rounded-[calc(var(--radius-field)+3px)] p-0.75"
+                        class="join w-full border border-base-content/20 rounded-field p-0.75"
                         x-show="listMode === 'difficulty'"
                     >
                         <input
-                            class="join-item btn btn-md btn-soft flex-1"
+                            class="join-item btn btn-md btn-soft flex-1 rounded-l-[calc(var(--radius-field)-3px)]"
                             type="radio"
                             name="difficulty"
                             aria-label="Easy"
@@ -49,7 +49,7 @@ import SlideTabs from "./SlideTabs.astro";
                             x-model="difficultyLevel"
                         />
                         <input
-                            class="join-item btn btn-md btn-soft flex-1"
+                            class="join-item btn btn-md btn-soft flex-1 rounded-r-[calc(var(--radius-field)-3px)]"
                             type="radio"
                             name="difficulty"
                             aria-label="Hard"
@@ -71,59 +71,149 @@ import SlideTabs from "./SlideTabs.astro";
                         <option :value="2500">Top 2500</option>
                     </select>
 
-                    <!-- MAL List Loader -->
+                    <!-- My List Loader -->
                     <div
                         x-cloak
-                        x-show="listMode === 'mal'"
+                        x-show="listMode === 'mylist'"
                         class="flex flex-col gap-3"
                     >
-                        <div class="join w-full">
-                            <input
-                                type="text"
-                                placeholder="MyAnimeList username"
-                                class="input input-bordered input-lg join-item flex-1 text-lg"
-                                x-model="malUsername"
-                                @keydown.enter="loadMalList()"
-                                :disabled="malLoading"
-                            />
-                            <button
-                                class="btn btn-lg join-item"
-                                @click="loadMalList()"
-                                :disabled="malLoading || !malUsername.trim()"
-                            >
-                                <span x-show="!malLoading">Load</span>
-                                <span
-                                    x-show="malLoading"
-                                    class="loading loading-spinner"
-                                ></span>
-                            </button>
+                        <div class="flex w-full">
+                            <div class="dropdown w-36 shrink-0 border-0">
+                                <button
+                                    type="button"
+                                    tabindex="0"
+                                    class="btn btn-lg w-full gap-2 border-base-content/20 px-3 outline-none rounded-r-none"
+                                    :disabled="listLoading"
+                                    aria-label="List source"
+                                >
+                                    <span
+                                        class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
+                                        x-show="listSource === 'mal'"
+                                        x-cloak
+                                    >
+                                        <img
+                                            src="https://cdn.myanimelist.net/images/favicon.svg"
+                                            width="20"
+                                            height="20"
+                                            alt=""
+                                            aria-hidden="true"
+                                            class="shrink-0"
+                                        />
+                                        <span class="truncate">MAL</span>
+                                    </span>
+                                    <span
+                                        class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
+                                        x-show="listSource === 'anilist'"
+                                        x-cloak
+                                    >
+                                        <img
+                                            src="https://anilist.co/img/icons/icon.svg"
+                                            width="20"
+                                            height="20"
+                                            alt=""
+                                            aria-hidden="true"
+                                            class="shrink-0"
+                                        />
+                                        <span class="truncate">AniList</span>
+                                    </span>
+                                    <span
+                                        class="select-caret shrink-0"
+                                        aria-hidden="true"
+                                    ></span>
+                                </button>
+                                <ul
+                                    tabindex="0"
+                                    class="dropdown-content menu bg-base-100 rounded-box z-50 w-36 p-2 shadow outline-none"
+                                >
+                                    <li>
+                                        <button
+                                            type="button"
+                                            class="flex items-center gap-2 outline-none"
+                                            @click="setListSource('mal'); $event.currentTarget.blur()"
+                                        >
+                                            <img
+                                                src="https://cdn.myanimelist.net/images/favicon.svg"
+                                                width="20"
+                                                height="20"
+                                                alt=""
+                                                aria-hidden="true"
+                                            />
+                                            MAL
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            class="flex items-center gap-2 outline-none"
+                                            @click="setListSource('anilist'); $event.currentTarget.blur()"
+                                        >
+                                            <img
+                                                src="https://anilist.co/img/icons/icon.svg"
+                                                width="20"
+                                                height="20"
+                                                alt=""
+                                                aria-hidden="true"
+                                            />
+                                            AniList
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="relative flex-1">
+                                <input
+                                    type="text"
+                                    :placeholder="listSource === 'anilist' ? 'AniList username' : 'MAL username'"
+                                    class="input input-bordered input-lg w-full rounded-l-none pr-16 text-lg"
+                                    x-model="listUsername"
+                                    @keydown.enter="loadMyList()"
+                                    :disabled="listLoading"
+                                />
+                                <button
+                                    class="btn btn-primary btn-ghost rounded-[calc(var(--radius-field)-2px)] absolute top-1/2 right-1 z-10 h-10 min-h-10 w-12 -translate-y-1/2 p-0 shadow-lg outline-none"
+                                    @click="loadMyList()"
+                                    :disabled="listLoading || !listUsername.trim()"
+                                    aria-label="Load list"
+                                    title="Load list"
+                                >
+                                    <span
+                                        x-show="!listLoading"
+                                        class="text-2xl pt-1"
+                                    >
+                                        <i class="ph ph-key-return"></i>
+                                    </span>
+                                    <span
+                                        x-show="listLoading"
+                                        class="loading loading-spinner"
+                                    ></span>
+                                </button>
+                            </div>
                         </div>
                         <p
                             x-cloak
-                            x-show="malProgress"
+                            x-show="listProgress"
                             class="text-sm opacity-75"
-                            x-text="malProgress"
+                            x-text="listProgress"
                         ></p>
                         <p
                             x-cloak
-                            x-show="malError"
+                            x-show="listError"
                             class="text-error text-sm"
-                            x-text="malError"
+                            x-text="listError"
                         ></p>
                         <div
-                            x-show="malPool.length > 0 && !malLoading"
+                            x-show="listPool.length > 0 && !listLoading"
                             class="text-sm opacity-75 flex items-center justify-between px-1"
                         >
                             <span>
                                 Openings found:
                                 <span
                                     class="font-bold"
-                                    x-text="malPool.length"
+                                    x-text="listPool.length"
                                 ></span>
                             </span>
                             <button
                                 class="btn btn-xs btn-ghost"
-                                @click="loadMalList(true)"
+                                @click="loadMyList(true)"
                                 title="Re-fetch list and ignore cache"
                             >
                                 Reload list
@@ -133,7 +223,7 @@ import SlideTabs from "./SlideTabs.astro";
 
                     <!-- Optional Genre Filter Multi-Select Collapse -->
                     <div
-                        class="collapse collapse-arrow border border-base-content/20 bg-base-100 rounded-box text-left w-full max-w-[calc(var(--container-xl)-18px)] overflow-hidden"
+                        class="collapse collapse-arrow border border-base-content/20 bg-base-100 rounded-field text-left w-full max-w-[calc(var(--container-xl)-18px)] overflow-hidden"
                         x-data="{ genreOpen: false }"
                         :class="{ 'collapse-open': genreOpen }"
                     >
@@ -154,7 +244,7 @@ import SlideTabs from "./SlideTabs.astro";
                         </button>
                         <div
                             id="genre-filter"
-                            class="collapse-content flex flex-wrap gap-2 justify-start max-h-60 overflow-y-auto overflow-x-hidden"
+                            class="collapse-content flex flex-wrap gap-2 justify-start max-h-60 overflow-y-auto overflow-x-hidden [contain:inline-size]"
                         >
                             <template x-for="g in activeGenres" :key="g.name">
                                 <button
@@ -192,7 +282,7 @@ import SlideTabs from "./SlideTabs.astro";
                     <button
                         class="btn btn-primary btn-block btn-lg text-lg"
                         @click="startGame()"
-                        :disabled="loading || malLoading || filteredPoolCount < totalRounds"
+                        :disabled="loading || listLoading || filteredPoolCount < totalRounds"
                     >
                         <span x-show="!loading">Start Game</span>
                         <span
@@ -208,7 +298,7 @@ import SlideTabs from "./SlideTabs.astro";
 
                     <p
                         x-cloak
-                        x-show="filteredPoolCount < totalRounds && (listMode === 'mal' ? malPool.length > 0 : dataset.length > 0)"
+                        x-show="filteredPoolCount < totalRounds && (listMode === 'mylist' ? listPool.length > 0 : dataset.length > 0)"
                         class="text-error text-sm text-center"
                     >
                         <span x-show="listMode === 'popular'">
@@ -220,7 +310,7 @@ import SlideTabs from "./SlideTabs.astro";
                             5). Try a different difficulty or removing genre
                             filters.
                         </span>
-                        <span x-show="listMode === 'mal'">
+                        <span x-show="listMode === 'mylist'">
                             Not enough anime match your criteria (need at least
                             5). Try removing genre filters.
                         </span>

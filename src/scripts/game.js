@@ -1,4 +1,4 @@
-import { loadMalPool } from "./mal-pool.js";
+import { loadPool } from "./mal-pool.js";
 import { readCache, writeEntry } from "./cover-cache.js";
 import { fetchCover } from "./cover-fetch.js";
 import { countGenres, filterPool, matchTitles, shuffle, titlesEqual } from "./pool-utils.js";
@@ -45,12 +45,13 @@ document.addEventListener("alpine:init", () => {
     fullOpening: false,
     suggestAbove: false,
     listMode: "difficulty",
-    malUsername: "",
-    malPool: [],
-    malGenres: [],
-    malLoading: false,
-    malProgress: "",
-    malError: "",
+    listSource: "mal",
+    listUsername: "",
+    listPool: [],
+    listGenres: [],
+    listLoading: false,
+    listProgress: "",
+    listError: "",
 
     init() {
       this.highScore = parseInt(
@@ -96,7 +97,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     get rankBounds() {
-      if (this.listMode === "mal") return { rankMin: null, rankMax: null };
+      if (this.listMode === "mylist") return { rankMin: null, rankMax: null };
       if (this.listMode === "difficulty") {
         return {
           easy: { rankMin: 1, rankMax: 250 },
@@ -108,7 +109,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     get filteredPoolCount() {
-      const source = this.listMode === "mal" ? this.malPool : this.dataset;
+      const source = this.listMode === "mylist" ? this.listPool : this.dataset;
       if (!source || !source.length) return 0;
       const { rankMin, rankMax } = this.rankBounds;
       return filterPool(source, {
@@ -119,7 +120,7 @@ document.addEventListener("alpine:init", () => {
     },
 
     get activeGenres() {
-      return this.listMode === "mal" ? this.malGenres : this.genres;
+      return this.listMode === "mylist" ? this.listGenres : this.genres;
     },
 
     get directorySlugs() {
@@ -142,31 +143,41 @@ document.addEventListener("alpine:init", () => {
       this.selectedGenres = [];
     },
 
-    async loadMalList(force = false) {
-      const username = this.malUsername.trim();
-      if (!username || this.malLoading) return;
-      this.malLoading = true;
-      this.malError = "";
-      this.malProgress = "Fetching list from MyAnimeList...";
+    setListSource(source) {
+      if (this.listSource === source) return;
+      this.listSource = source;
+      this.listPool = [];
+      this.listGenres = [];
+      this.listError = "";
+      this.selectedGenres = [];
+    },
+
+    async loadMyList(force = false) {
+      const username = this.listUsername.trim();
+      if (!username || this.listLoading) return;
+      const sourceName = this.listSource === "anilist" ? "AniList" : "MyAnimeList";
+      this.listLoading = true;
+      this.listError = "";
+      this.listProgress = `Fetching list from ${sourceName}...`;
       try {
-        this.malPool = await loadMalPool(username, {
+        this.listPool = await loadPool(this.listSource, username, {
           force,
           onProgress: (done, total) => {
-            this.malProgress = `Matching openings... (${done}/${total})`;
+            this.listProgress = `Matching openings... (${done}/${total})`;
           },
         });
-        this.malGenres = countGenres(this.malPool);
+        this.listGenres = countGenres(this.listPool);
         this.selectedGenres = [];
-        if (!this.malPool.length) {
-          this.malError = "No openings found for this list.";
+        if (!this.listPool.length) {
+          this.listError = "No openings found for this list.";
         }
       } catch (e) {
-        this.malPool = [];
-        this.malGenres = [];
-        this.malError = e.message || "Failed to load anime list.";
+        this.listPool = [];
+        this.listGenres = [];
+        this.listError = e.message || "Failed to load anime list.";
       } finally {
-        this.malLoading = false;
-        this.malProgress = "";
+        this.listLoading = false;
+        this.listProgress = "";
       }
     },
 
@@ -366,8 +377,8 @@ document.addEventListener("alpine:init", () => {
         this.prefetchNext();
       };
 
-      if (this.listMode === "mal") {
-        run(this.malPool);
+      if (this.listMode === "mylist") {
+        run(this.listPool);
       } else {
         try {
           run(await this.ensureFullDataset());

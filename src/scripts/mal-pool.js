@@ -1,5 +1,5 @@
-// Builds a playable opening pool from a MAL user's anime list:
-// 1. Fetches the list via the Netlify function (MAL official API proxy)
+// Builds a playable opening pool from a user's MAL or AniList list:
+// 1. Fetches the list via the Netlify function for the chosen source
 // 2. Resolves opening videos via the AnimeThemes GraphQL API (batched)
 // 3. Caches the resolved pool in localStorage (24h TTL)
 
@@ -52,13 +52,13 @@ export async function resolveOpenings(entries, onProgress) {
   return pool;
 }
 
-function cacheKey(username) {
-  return `og_malpool_${username.toLowerCase()}`;
+function cacheKey(source, username) {
+  return `og_pool_${source}_${username.toLowerCase()}`;
 }
 
-export function readMalPoolCache(username) {
+export function readPoolCache(source, username) {
   try {
-    const raw = localStorage.getItem(cacheKey(username));
+    const raw = localStorage.getItem(cacheKey(source, username));
     if (!raw) return null;
     const { ts, pool } = JSON.parse(raw);
     if (!Array.isArray(pool) || Date.now() - ts > CACHE_TTL) return null;
@@ -68,14 +68,19 @@ export function readMalPoolCache(username) {
   }
 }
 
-export async function loadMalPool(username, { force = false, onProgress } = {}) {
+const ENDPOINTS = {
+  mal: "/.netlify/functions/animelist",
+  anilist: "/.netlify/functions/anilist-list",
+};
+
+export async function loadPool(source, username, { force = false, onProgress } = {}) {
   if (!force) {
-    const cached = readMalPoolCache(username);
+    const cached = readPoolCache(source, username);
     if (cached) return cached;
   }
 
   const res = await fetch(
-    `/.netlify/functions/animelist?username=${encodeURIComponent(username)}`
+    `${ENDPOINTS[source]}?username=${encodeURIComponent(username)}`
   );
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -87,7 +92,7 @@ export async function loadMalPool(username, { force = false, onProgress } = {}) 
 
   try {
     localStorage.setItem(
-      cacheKey(username),
+      cacheKey(source, username),
       JSON.stringify({ ts: Date.now(), pool })
     );
   } catch {

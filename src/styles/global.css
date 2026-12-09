@@ -16,6 +16,47 @@ html {
   display: none !important;
 }
 
+/* Use the DaisyUI select caret everywhere a custom dropdown needs one */
+.select-caret,
+.collapse-arrow > .collapse-title::after {
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: 0 50%, 100% 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.select-caret {
+  display: inline-block;
+  width: 8px;
+  height: 4px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.dropdown:focus-within .select-caret,
+.dropdown.dropdown-open .select-caret {
+  transform: rotate(180deg);
+}
+
+.collapse-arrow > .collapse-title::after {
+  width: 8px;
+  height: 4px;
+  box-shadow: none;
+  transform: translateY(-50%) rotate(0deg);
+  transform-origin: center;
+}
+
+.collapse-open.collapse-arrow > .collapse-title::after,
+.collapse-arrow[open] > .collapse-title::after,
+.collapse-arrow:not(.collapse-close) > input:checked ~ .collapse-title::after,
+.collapse-arrow:focus:not(.collapse-close) > .collapse-title::after,
+.collapse-arrow[tabindex]:focus-within:not(.collapse-close)
+  > .collapse-title::after {
+  transform: translateY(-50%) rotate(180deg);
+}
+
 /* Plyr Customization */
 .plyr {
   --plyr-color-main: var(--color-primary);
