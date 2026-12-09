@@ -9,7 +9,7 @@ const POINTS_VIDEO = 500;
 // The media CDN intermittently 503s. Retry failed loads with backoff
 // (and a cache-busting URL) before surfacing anything to the player.
 const MEDIA_MAX_RETRIES = 7;
-const MEDIA_RETRY_DELAYS = [0, 1000, 2500, 5000, 9000, 15000, 25000];
+const MEDIA_RETRY_DELAYS = [0, 500, 1000, 2000, 4000, 8000, 15000];
 const whenIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1000));
 
 document.addEventListener("alpine:init", () => {
@@ -450,14 +450,39 @@ document.addEventListener("alpine:init", () => {
       // failed (often an uncached seek offset the CDN 503s) must not be
       // re-fetched on every retry. Only the full-opening view resumes in
       // place, since its ranges were just streamed successfully.
-      if (type === "video" && !this.fullOpening) {
-        this._startAt = CLIP_START;
-      } else if (type === "video" && this.fullOpening) {
+      let resumeAt = 0;
+      if (type === "video" && this.fullOpening) {
         if (this._episodeResume[type] === undefined) {
           this._episodeResume[type] = Number.isFinite(el.currentTime) ? el.currentTime : 0;
         }
-        const resumeAt = this._episodeResume[type];
-        if (resumeAt > 0) {
+        resumeAt = this._episodeResume[type];
+      }
+      if (this.mediaUrl(type)) el.src = this.bustedUrl(type, attempt);
+      this._loadGen[type] = (this._loadGen[type] || 0) + 1;
+      this._pendingLoadGen[type] = this._loadGen[type];
+      if (window.__plyr?.media === el) {
+        // Keep the existing Plyr instance. Destroying/recreating it moves
+        // or clones the element, which drops Alpine's listeners until it
+        // rebinds (so the next failure is missed and only the slow stuck
+        // timer notices) and makes Plyr restore the pre-retry src. A plain
+        // load() keeps listeners, controls, and clip range intact.
+        this._startAt = undefined;
+        const onMeta = () => {
+          try {
+            if (type === "video" && !this.fullOpening) {
+              el.currentTime = CLIP_START;
+            } else if (type === "video" && this.fullOpening && resumeAt > 0) {
+              el.currentTime = Math.min(resumeAt, el.duration || resumeAt);
+            }
+          } catch {}
+          if (wasPlaying) el.play().catch(() => {});
+        };
+        el.addEventListener("loadedmetadata", onMeta, { once: true });
+        el.load();
+      } else {
+        if (type === "video" && !this.fullOpening) {
+          this._startAt = CLIP_START;
+        } else if (type === "video" && this.fullOpening && resumeAt > 0) {
           const seek = () => {
             try {
               el.currentTime = Math.min(resumeAt, el.duration || resumeAt);
@@ -465,19 +490,10 @@ document.addEventListener("alpine:init", () => {
           };
           el.addEventListener("loadedmetadata", seek, { once: true });
         }
+        this._resumePlay = wasPlaying;
+        el.load();
+        this.initPlyr(type, { force: true });
       }
-      // Destroy first: Plyr restores the element's original attributes on
-      // destroy, which would wipe the cache-busting src set below.
-      if (window.__plyr?.media === el) {
-        window.__plyr.destroy();
-        window.__plyr = null;
-      }
-      if (this.mediaUrl(type)) el.src = this.bustedUrl(type, attempt);
-      this._resumePlay = wasPlaying;
-      this._loadGen[type] = (this._loadGen[type] || 0) + 1;
-      this._pendingLoadGen[type] = this._loadGen[type];
-      el.load();
-      this.initPlyr(type, { force: true });
       // Cover silent hangs where neither error nor waiting events fire.
       this.armStuckCheck();
     },
