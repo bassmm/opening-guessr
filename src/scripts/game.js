@@ -9,7 +9,7 @@ const POINTS_VIDEO = 500;
 // The media CDN intermittently 503s. Retry failed loads with backoff
 // (and a cache-busting URL) before surfacing anything to the player.
 const MEDIA_MAX_RETRIES = 7;
-const MEDIA_RETRY_DELAYS = [0, 500, 1000, 2000, 4000, 8000, 15000];
+const MEDIA_RETRY_DELAYS = [0, 1000, 2500, 5000, 9000, 15000, 25000];
 const whenIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1000));
 
 document.addEventListener("alpine:init", () => {
@@ -68,6 +68,7 @@ document.addEventListener("alpine:init", () => {
       this._loadGen = { audio: 0, video: 0 };
       this._pendingLoadGen = {};
       this._playIntent = {};
+      this._prePlayAttempts = {};
       this.highScore = parseInt(
         localStorage.getItem("openingGuessr_highScore") || "0"
       );
@@ -221,6 +222,7 @@ document.addEventListener("alpine:init", () => {
       this._loadGen = { audio: 0, video: 0 };
       this._pendingLoadGen = {};
       this._playIntent = {};
+      this._prePlayAttempts = {};
       this._plyrInflightEl = null;
       this._plyrSig = null;
       this._plyrSigEl = null;
@@ -281,13 +283,6 @@ document.addEventListener("alpine:init", () => {
       return type === "video" ? this.current?.video : this.current?.audio;
     },
 
-    // A fresh query value bypasses any edge-cached 503 for this file.
-    bustedUrl(type, n) {
-      const url = this.mediaUrl(type);
-      if (!url) return url;
-      return url + (url.includes("?") ? "&" : "?") + `opening-guessr-retry=${n}`;
-    },
-
     onMediaError(type) {
       this._pendingLoadGen[type] = undefined;
       const el = this.$refs[this.mediaKey(type)];
@@ -335,6 +330,7 @@ document.addEventListener("alpine:init", () => {
       this._stagnant = { ...(this._stagnant || {}), [type]: 0 };
       this._countedError[type] = undefined;
       this._mediaAttempts[type] = 0;
+      this._prePlayAttempts[type] = 0;
       this._episodeResume[type] = undefined;
       this._episodePlay[type] = undefined;
       if (type === "video") this._preloadAttempts = 0;
@@ -351,8 +347,14 @@ document.addEventListener("alpine:init", () => {
       // The user pressed Plyr's play button. Record intent even if the
       // element is in an error state and play() rejects without events,
       // so a successful retry can resume playback automatically.
-      if (event?.target?.closest?.('[data-plyr="play"]')) {
-        this._playIntent[type] = true;
+      if (!event?.target?.closest?.('[data-plyr="play"]')) return;
+      const firstPress = !this._playIntent[type];
+      this._playIntent[type] = true;
+      // First press on a dead element (pre-play repairs may be exhausted):
+      // start the counted retry episode now.
+      const el = this.$refs[this.mediaKey(type)];
+      if (firstPress && el?.error && !this._retryPending?.[type]) {
+        this.handleMediaFailure(type);
       }
     },
 
@@ -366,42 +368,59 @@ document.addEventListener("alpine:init", () => {
     },
 
     onMediaStuck() {
+      // Last-resort check only. Slow networks and buffering are normal and
+      // the browser retries range fetches itself; reloading an in-flight
+      // or merely slow fetch throws away a good response and hammers the
+      // CDN. Intervene only on a definite error, or when playback is
+      // wanted but nothing is loading and nothing is playable.
       if (this.screen !== "playing") return;
       const type = this.activeMediaType();
       const el = this.$refs[this.mediaKey(type)];
       if (!el) return;
-      if (!el.paused && el.readyState >= 3) return; // playing fine (timer race)
       if (el.error) {
         this.handleMediaFailure(type);
         return;
       }
       if (el.paused) return; // user paused on purpose; errors surface via @error
-      // No error and playback wanted. Reloading an in-flight fetch just
-      // restarts it, so only treat this as stuck when buffering made no
-      // progress for several checks in a row (or nothing is loading).
+      if (el.readyState >= 3) return; // has data; buffering is acceptable
+      if (el.networkState === 2) {
+        // LOADING: a fetch is in flight. Trust it while it makes progress.
+        // Exception: no bytes at all (readyState < 2) for ~16s means the
+        // fetch hung rather than merely being slow; restart that one.
+        let bufferedEnd = 0;
+        try {
+          bufferedEnd = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0;
+        } catch {}
+        const snapshot = bufferedEnd + "@" + el.currentTime;
+        this._stuckSnapshot = this._stuckSnapshot || {};
+        this._loadingStuck = this._loadingStuck || {};
+        if (el.readyState >= 2 || this._stuckSnapshot[type] !== snapshot) {
+          this._stuckSnapshot[type] = snapshot;
+          this._loadingStuck[type] = 0;
+          this.armStuckCheck();
+          return;
+        }
+        this._loadingStuck[type] = (this._loadingStuck[type] || 0) + 1;
+        if (this._loadingStuck[type] < 4) {
+          this.armStuckCheck();
+          return;
+        }
+        this._loadingStuck[type] = 0;
+        this.handleMediaFailure(type);
+        return;
+      }
       let bufferedEnd = 0;
       try {
         bufferedEnd = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0;
       } catch {}
       const snapshot = bufferedEnd + "@" + el.currentTime;
       this._stuckSnapshot = this._stuckSnapshot || {};
-      this._stagnant = this._stagnant || {};
-      if (this._stuckSnapshot[type] !== snapshot) {
-        this._stuckSnapshot[type] = snapshot;
-        this._stagnant[type] = 0;
-        this.armStuckCheck();
+      if (this._stuckSnapshot[type] === snapshot) {
+        this.handleMediaFailure(type);
         return;
       }
-      if (el.networkState === 2) {
-        // LOADING: a fetch is in flight. Give slow networks more time.
-        this._stagnant[type] = (this._stagnant[type] || 0) + 1;
-        if (this._stagnant[type] < 3) {
-          this.armStuckCheck();
-          return;
-        }
-      }
-      this._stagnant[type] = 0;
-      this.handleMediaFailure(type);
+      this._stuckSnapshot[type] = snapshot;
+      this.armStuckCheck();
     },
 
     handleMediaFailure(type) {
@@ -415,6 +434,32 @@ document.addEventListener("alpine:init", () => {
       if (stamp && this._countedError?.[type] === stamp) return;
       if (stamp) this._countedError[type] = stamp;
       if (this._retryPending?.[type]) return;
+      const intent =
+        this._episodePlay[type] || this._playIntent[type] || this._wasPlaying[type];
+      if (!intent) {
+        // Nobody has pressed play yet (e.g. toggled straight to the video
+        // tab while the preload was failing). Repair quietly on a small
+        // separate budget; the counted give-up budget starts when the
+        // user actually tries to watch or listen. Once the small budget
+        // is spent, fall through to the counted budget so a long-dead
+        // player still escalates to fallback instead of sitting silent.
+        this._prePlayAttempts[type] = (this._prePlayAttempts[type] || 0) + 1;
+        if (this._prePlayAttempts[type] <= 4) {
+          this._retryPending[type] = true;
+          const epoch = this._mediaEpoch;
+          const delay = [1000, 2500, 5000, 9000][this._prePlayAttempts[type] - 1] ?? 9000;
+          this._retryTimer = setTimeout(() => {
+            this._retryPending[type] = false;
+            if (epoch !== this._mediaEpoch || this.screen !== "playing") return;
+            if (type === this.activeMediaType()) {
+              this.reloadMedia(type);
+            } else if (type === "video") {
+              this.repairPreload();
+            }
+          }, delay);
+          return;
+        }
+      }
       this._mediaAttempts[type] = (this._mediaAttempts[type] || 0) + 1;
       const attempt = this._mediaAttempts[type];
       if (attempt > MEDIA_MAX_RETRIES) {
@@ -440,7 +485,6 @@ document.addEventListener("alpine:init", () => {
     reloadMedia(type) {
       const el = this.$refs[this.mediaKey(type)];
       if (!el) return;
-      const attempt = this._mediaAttempts[type] || 1;
       // Sticky upward: intent may arrive after the episode started (user
       // presses play while the first retry is already in flight).
       const liveIntent = this._wasPlaying[type] ?? this._playIntent[type] ?? !el.paused;
@@ -457,7 +501,9 @@ document.addEventListener("alpine:init", () => {
         }
         resumeAt = this._episodeResume[type];
       }
-      if (this.mediaUrl(type)) el.src = this.bustedUrl(type, attempt);
+      // Same clean URL every retry: the edge cache can serve good ranges
+      // instantly, while a unique URL would force an origin fetch (and
+      // another 503 coin flip) on every attempt.
       this._loadGen[type] = (this._loadGen[type] || 0) + 1;
       this._pendingLoadGen[type] = this._loadGen[type];
       if (window.__plyr?.media === el) {
@@ -500,6 +546,7 @@ document.addEventListener("alpine:init", () => {
 
     giveUpMedia(type) {
       this._mediaAttempts[type] = 0;
+      this._prePlayAttempts[type] = 0;
       this._retryPending[type] = false;
       this._episodeResume[type] = undefined;
       this._episodePlay[type] = undefined;
@@ -516,17 +563,19 @@ document.addEventListener("alpine:init", () => {
     },
 
     repairPreload() {
+      // The preload is a nice-to-have until the user unlocks video; cap
+      // silent repairs at two so a down CDN is not hammered for a player
+      // nobody is watching yet. The unlock path retries with intent.
       if (this._preloadTimer) return;
       this._preloadAttempts = (this._preloadAttempts || 0) + 1;
-      if (this._preloadAttempts > MEDIA_MAX_RETRIES) return;
+      if (this._preloadAttempts > 2) return;
       const epoch = this._mediaEpoch;
-      const delay = MEDIA_RETRY_DELAYS[this._preloadAttempts - 1] ?? 0;
+      const delay = this._preloadAttempts <= 1 ? 1000 : 3000;
       this._preloadTimer = setTimeout(() => {
         this._preloadTimer = null;
         if (epoch !== this._mediaEpoch) return;
         const el = this.$refs.videoPlayer;
         if (!el) return;
-        if (this.mediaUrl("video")) el.src = this.bustedUrl("video", this._preloadAttempts);
         this._loadGen.video = (this._loadGen.video || 0) + 1;
         this._pendingLoadGen.video = this._loadGen.video;
         el.load();
@@ -660,12 +709,7 @@ document.addEventListener("alpine:init", () => {
       this.$nextTick(() => {
         const video = this.$refs.videoPlayer;
         if (!video) return;
-        if (video.error && this.mediaUrl("video")) {
-          if (window.__plyr?.media === video) {
-            window.__plyr.destroy();
-            window.__plyr = null;
-          }
-          video.src = this.bustedUrl("video", (this._mediaAttempts?.video || 0) + 1);
+        if (video.error) {
           video.load();
         }
         createPlyr(video, "video", { clip: false });
