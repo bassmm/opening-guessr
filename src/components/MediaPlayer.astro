@@ -7,29 +7,27 @@
         class="relative rounded-box"
         x-show="mode === 'audio' && !fullOpening"
         x-transition.duration.200ms
-        @click="notePlayIntent('audio', $event)"
+        @click="onPlayerClick('audio', $event)"
     >
         <div
             class="skeleton p-8 absolute inset-0 rounded-box"
             x-cloak
-            x-show="playerLoading && mode === 'audio'"
+            x-show="!playersReady.audio && mode === 'audio'"
         ></div>
         <audio
-            x-show="mode === 'audio' && !fullOpening"
             :src="current?.audio"
             x-ref="audioPlayer"
             preload="auto"
             controls
             class="w-full"
-            x-init="initPlyr('audio')"
+            x-init="mountPlayer('audio')"
+            @loadedmetadata="onMediaLoadedMetadata('audio')"
             @play="onMediaPlay('audio')"
             @playing="onMediaPlaying('audio')"
             @pause="onMediaPause('audio')"
-            @loadedmetadata="onMediaLoaded('audio')"
-            @canplay="onMediaLoaded('audio')"
+            @waiting="armStuckCheck('audio')"
+            @stalled="armStuckCheck('audio')"
             @error="onMediaError('audio')"
-            @waiting="armStuckCheck()"
-            @stalled="armStuckCheck()"
         ></audio>
     </div>
     <div
@@ -41,12 +39,12 @@
                 x-show="mode === 'video' || fullOpening"
                 x-transition.duration.200ms
                 class="relative rounded-box aspect-video"
-                @click="notePlayIntent('video', $event)"
+                @click="onPlayerClick('video', $event)"
             >
                 <div
                     class="skeleton absolute inset-0 rounded-box"
                     x-cloak
-                    x-show="playerLoading && mode === 'video'"
+                    x-show="!playersReady.video && (mode === 'video' || fullOpening)"
                 ></div>
                 <video
                     :src="current?.video"
@@ -57,17 +55,16 @@
                     disablepictureinpicture
                     class="w-full object-contain"
                     :class="{ 'blur-[9px]': !answered && !fullOpening }"
-                    x-init="initPlyr('video')"
+                    x-init="mountPlayer('video')"
+                    @loadedmetadata="onMediaLoadedMetadata('video')"
                     @seeking="clampSeek($el)"
                     @timeupdate="stopAtEnd($el)"
                     @play="restartIfNearEnd($el); onMediaPlay('video')"
                     @playing="onMediaPlaying('video')"
                     @pause="onMediaPause('video')"
-                    @loadedmetadata="onMediaLoaded('video')"
-                    @canplay="onMediaLoaded('video')"
+                    @waiting="armStuckCheck('video')"
+                    @stalled="armStuckCheck('video')"
                     @error="onMediaError('video')"
-                    @waiting="armStuckCheck()"
-                    @stalled="armStuckCheck()"
                 ></video>
             </div>
         </div>
