@@ -5,7 +5,6 @@
 export const STUCK_CHECK_INTERVAL_MS = 4000;
 export const STUCK_THRESHOLD_CHECKS = 3;
 export const ACTIVE_RETRY_DELAYS = [1000, 2500, 5000];
-export const BACKGROUND_RETRY_DELAYS = [2000];
 
 const clampPct = (v) => Math.min(100, Math.max(0, v));
 
@@ -25,9 +24,8 @@ export function clipPercents(duration, start, end) {
  * Returns the backoff delay (ms) for the next retry attempt, or null once
  * the retry schedule is exhausted.
  */
-export function nextRetryDelay(attempts, { active = true } = {}) {
-  const schedule = active ? ACTIVE_RETRY_DELAYS : BACKGROUND_RETRY_DELAYS;
-  return attempts < schedule.length ? schedule[attempts] : null;
+export function nextRetryDelay(attempts) {
+  return attempts < ACTIVE_RETRY_DELAYS.length ? ACTIVE_RETRY_DELAYS[attempts] : null;
 }
 
 /**

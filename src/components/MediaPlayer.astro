@@ -47,7 +47,7 @@
                     x-show="!playersReady.video && (mode === 'video' || fullOpening)"
                 ></div>
                 <video
-                    :src="current?.video"
+                    :src="(videoUnlocked || fullOpening) ? current?.video : null"
                     x-ref="videoPlayer"
                     preload="metadata"
                     controls

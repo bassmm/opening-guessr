@@ -249,6 +249,10 @@ document.addEventListener("alpine:init", () => {
         const el = this.$refs[this.mediaKey(type)];
         if (!el) continue;
         el.pause();
+        if (type === "video" && el.hasAttribute("src")) {
+          el.removeAttribute("src");
+          el.load();
+        }
         el.preload = type === "video" ? "metadata" : "auto";
       }
       this._players.video?.setClip(true);
@@ -417,15 +421,14 @@ document.addEventListener("alpine:init", () => {
 
     onMediaError(type) {
       if (this.screen !== "playing") return;
+      if (type !== this.activeMediaType()) return;
       const el = this.$refs[this.mediaKey(type)];
       const state = this._media[type];
       if (!el || !el.error || !state) return;
       if (!el.getAttribute("src") || !this.mediaUrl(type)) return;
       if (state.timer) return;
 
-      const active = type === this.activeMediaType();
       if (
-        active &&
         this.fullOpening &&
         state.pendingSeek == null &&
         Number.isFinite(el.currentTime) &&
@@ -434,9 +437,9 @@ document.addEventListener("alpine:init", () => {
         state.pendingSeek = el.currentTime;
       }
 
-      const delay = nextRetryDelay(state.attempts, { active });
+      const delay = nextRetryDelay(state.attempts);
       if (delay === null) {
-        if (active) this.mediaStuck = true;
+        this.mediaStuck = true;
         return;
       }
 
@@ -456,10 +459,9 @@ document.addEventListener("alpine:init", () => {
       if (type === "video" && !this.fullOpening) {
         state.clipPositioned = false;
       }
-      const active = type === this.activeMediaType();
-      el.preload = type === "video" && !this.fullOpening && !active ? "metadata" : "auto";
+      el.preload = type === "video" && !this.fullOpening ? "metadata" : "auto";
       el.load();
-      if (active && state.wantPlay) {
+      if (type === this.activeMediaType() && state.wantPlay) {
         this.armStuckCheck(type);
       }
     },
@@ -529,6 +531,8 @@ document.addEventListener("alpine:init", () => {
     },
 
     openFullOpening() {
+      const url = this.mediaUrl("video");
+      if (!url) return;
       this.fullOpening = true;
       this.clearStuck();
       this.$refs.audioPlayer?.pause();
@@ -542,7 +546,11 @@ document.addEventListener("alpine:init", () => {
       state.pendingSeek = 0;
       video.preload = "auto";
       this._players.video?.setClip(false);
-      if (video.error || (video.readyState === 0 && video.networkState !== 2)) {
+      if (video.getAttribute("src") !== url) {
+        video.setAttribute("src", url);
+        video.play().catch(() => {});
+        this.armStuckCheck("video");
+      } else if (video.error || (video.readyState === 0 && video.networkState !== 2)) {
         video.load();
         this.armStuckCheck("video");
       } else if (video.readyState >= 1) {

@@ -2,7 +2,6 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ACTIVE_RETRY_DELAYS,
-  BACKGROUND_RETRY_DELAYS,
   STUCK_THRESHOLD_CHECKS,
   checkStuckState,
   clipPercents,
@@ -35,18 +34,12 @@ describe("clipPercents", () => {
 });
 
 describe("nextRetryDelay", () => {
-  test("follows the active retry schedule and caps after exhaustion", () => {
+  test("follows the retry schedule and caps after exhaustion", () => {
     assert.deepEqual(ACTIVE_RETRY_DELAYS, [1000, 2500, 5000]);
-    assert.equal(nextRetryDelay(0, { active: true }), 1000);
-    assert.equal(nextRetryDelay(1, { active: true }), 2500);
-    assert.equal(nextRetryDelay(2, { active: true }), 5000);
-    assert.equal(nextRetryDelay(3, { active: true }), null);
-  });
-
-  test("uses a single quiet retry when inactive in the background", () => {
-    assert.deepEqual(BACKGROUND_RETRY_DELAYS, [2000]);
-    assert.equal(nextRetryDelay(0, { active: false }), 2000);
-    assert.equal(nextRetryDelay(1, { active: false }), null);
+    assert.equal(nextRetryDelay(0), 1000);
+    assert.equal(nextRetryDelay(1), 2500);
+    assert.equal(nextRetryDelay(2), 5000);
+    assert.equal(nextRetryDelay(3), null);
   });
 });
 
