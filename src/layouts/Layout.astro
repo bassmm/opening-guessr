@@ -2,6 +2,7 @@
 import { SEO } from "astro-seo";
 import "../styles/global.css";
 import geistPixel from "@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2?url";
+import { STRIP_QUERY_PARAMS } from "../scripts/analytics.js";
 
 export interface Props {
     title?: string;
@@ -103,11 +104,36 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                 },
             })}
         />
-        <script
-            defer
-            src="https://cloud.umami.is/script.js"
-            data-website-id="18246006-a86a-4aae-aa82-d2bf24d8e501"
-        ></script>
+        {
+            import.meta.env.PROD && (
+                <>
+                    <script is:inline define:vars={{ stripParams: STRIP_QUERY_PARAMS }}>
+                        window.umamiBeforeSend = function (_type, payload) {
+                            if (!payload || !payload.url) return payload;
+                            try {
+                                var stripSet = new Set(stripParams);
+                                var url = new URL(payload.url, window.location.origin);
+                                Array.from(url.searchParams.keys()).forEach(function (key) {
+                                    if (stripSet.has(key.toLowerCase())) {
+                                        url.searchParams.delete(key);
+                                    }
+                                });
+                                payload.url = url.pathname + url.search;
+                            } catch {}
+                            return payload;
+                        };
+                    </script>
+                    <script
+                        defer
+                        src="https://cloud.umami.is/script.js"
+                        data-website-id="18246006-a86a-4aae-aa82-d2bf24d8e501"
+                        data-domains="opguessr.com,www.opguessr.com"
+                        data-exclude-hash="true"
+                        data-before-send="umamiBeforeSend"
+                    ></script>
+                </>
+            )
+        }
         <script
             async
             src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4299046309223342"
@@ -193,6 +219,7 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                     href="mailto:bassmmm@proton.me"
                     target="_blank"
                     class="link link-hover"
+                    data-umami-event="outbound-contact"
                 >
                     Say Hi!
                 </a>
@@ -200,6 +227,7 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                     href="https://www.buymeacoffee.com/bassmm"
                     target="_blank"
                     class="link link-hover"
+                    data-umami-event="outbound-support"
                 >
                     Support Me :)
                 </a>
@@ -210,6 +238,7 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                         href="https://x.com/bassmmdotdev"
                         target="_blank"
                         class="hover:brightness-200"
+                        data-umami-event="outbound-x"
                     >
                         <i class="ph ph-x-logo text-2xl"></i>
                     </a>
@@ -217,6 +246,7 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                         href="https://discord.gg/ut7qEW9aXq"
                         target="_blank"
                         class="hover:brightness-200"
+                        data-umami-event="outbound-discord"
                     >
                         <i class="ph ph-discord-logo text-2xl"></i>
                     </a>
@@ -224,6 +254,7 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
                         href="https://www.buymeacoffee.com/bassmm"
                         target="_blank"
                         class="hover:brightness-200"
+                        data-umami-event="outbound-support"
                     >
                         <i class="ph ph-coffee text-2xl"></i>
                     </a>

@@ -4,6 +4,7 @@ import { fetchCover } from "./cover-fetch.js";
 import { countGenres, filterPool, matchTitles, shuffle, titlesEqual } from "./pool-utils.js";
 import { initPlyr as createPlyr, destroyPlyr, preloadPlyr, CLIP_START, CLIP_END } from "./plyr.js";
 import { checkStuckState, nextRetryDelay, STUCK_CHECK_INTERVAL_MS } from "./media-recovery.js";
+import { buildGameCompleteData, buildGameStartData, trackEvent } from "./analytics.js";
 
 const POINTS_AUDIO = 1000;
 const POINTS_VIDEO = 500;
@@ -179,11 +180,15 @@ document.addEventListener("alpine:init", () => {
         this.selectedGenres = [];
         if (!this.listPool.length) {
           this.listError = "No openings found for this list.";
+          trackEvent("mylist-error", { source: this.listSource });
+        } else {
+          trackEvent("mylist-load", { source: this.listSource });
         }
       } catch (e) {
         this.listPool = [];
         this.listGenres = [];
         this.listError = e.message || "Failed to load anime list.";
+        trackEvent("mylist-error", { source: this.listSource });
       } finally {
         this.listLoading = false;
         this.listProgress = "";
@@ -439,6 +444,9 @@ document.addEventListener("alpine:init", () => {
 
       const delay = nextRetryDelay(state.attempts);
       if (delay === null) {
+        trackEvent("media-giveup", {
+          type: type === "video" && this.fullOpening ? "full-video" : type,
+        });
         this.mediaStuck = true;
         return;
       }
@@ -619,6 +627,16 @@ document.addEventListener("alpine:init", () => {
         this.loading = false;
         this.coverUrl = null;
         this.prefetchNext();
+        trackEvent(
+          "game-start",
+          buildGameStartData({
+            listMode: this.listMode,
+            difficultyLevel: this.difficultyLevel,
+            difficulty: this.difficulty,
+            listSource: this.listSource,
+            selectedGenres: this.selectedGenres,
+          })
+        );
       };
 
       if (this.listMode === "mylist") {
@@ -767,6 +785,13 @@ document.addEventListener("alpine:init", () => {
             String(this.score)
           );
         }
+        trackEvent(
+          "game-complete",
+          buildGameCompleteData({
+            score: this.score,
+            results: this.results,
+          })
+        );
         this.teardownPlayers();
         this.fullOpening = false;
         this.screen = "result";

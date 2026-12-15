@@ -21,7 +21,13 @@
       </div>
 
       <div class="flex gap-2 mt-8 justify-center">
-        <button class="btn btn-primary" @click="startGame()">Play Again</button>
+        <button
+          class="btn btn-primary"
+          data-umami-event="play-again"
+          @click="startGame()"
+        >
+          Play Again
+        </button>
         <button class="btn btn-outline" @click="backToMenu()">Menu</button>
       </div>
     </div>
