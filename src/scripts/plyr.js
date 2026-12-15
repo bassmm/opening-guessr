@@ -32,10 +32,16 @@ function detectTheme() {
   return cs === "dark" ? "dark" : "light";
 }
 
-export async function initPlyr(el, type, { clip = true } = {}) {
+let initSeq = 0;
+
+export async function initPlyr(el, type, { clip = true, startAt } = {}) {
+  const seq = ++initSeq;
   el.style.opacity = "0";
   const [, { default: Plyr }] = await Promise.all([loadPlyrCss(), import("plyr")]);
   el.style.opacity = "";
+  // A newer init started while this one was loading: let it win so a stale
+  // completion cannot clobber window.__plyr with the wrong player.
+  if (seq !== initSeq) return null;
   if (window.__plyr) {
     window.__plyr.destroy();
     window.__plyr = null;
@@ -67,7 +73,7 @@ export async function initPlyr(el, type, { clip = true } = {}) {
         progress.style.setProperty("--min-percent", minPct + "%");
         progress.style.setProperty("--max-percent", maxPct + "%");
       }
-      el.currentTime = CLIP_START;
+      el.currentTime = startAt ?? CLIP_START;
     });
   }
   window.__plyr = player;
