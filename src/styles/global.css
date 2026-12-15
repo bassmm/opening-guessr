@@ -73,8 +73,8 @@ html {
   --plyr-audio-control-color: var(--color-base-content);
 }
 
-.plyr--video .plyr__progress::before,
-.plyr--video .plyr__progress::after {
+.plyr--video.plyr--clip .plyr__progress::before,
+.plyr--video.plyr--clip .plyr__progress::after {
   content: "";
   cursor: not-allowed;
   background-color: var(--plyr-video-background);
@@ -97,12 +97,12 @@ html {
   border-radius: calc(var(--plyr-range-thumb-height, 13px) * 2);
 }
 
-.plyr--video .plyr__progress::before {
+.plyr--video.plyr--clip .plyr__progress::before {
   left: -7px;
-  width: var(--min-percent);
+  width: var(--min-percent, 0%);
 }
 
-.plyr--video .plyr__progress::after {
-  left: calc(var(--max-percent) + 7px);
-  width: calc(100% - var(--max-percent));
+.plyr--video.plyr--clip .plyr__progress::after {
+  left: calc(var(--max-percent, 100%) + 7px);
+  width: calc(100% - var(--max-percent, 100%));
 }

@@ -1,6 +1,11 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { fetchWithRetry } from "../src/lib/animethemes.js";
+
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 function stubFetch(sequence) {
   let calls = 0;
