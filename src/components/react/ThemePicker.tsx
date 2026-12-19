@@ -129,7 +129,7 @@ export default function ThemePicker({
             showLabelOnMobile ? "inline text-xs sm:text-sm" : "hidden sm:inline"
           }
         >
-          Theme
+          Themes
         </span>
       </MenuTrigger>
       <MenuContent

@@ -1,10 +1,5 @@
 ---
-import ThemePicker from "./react/ThemePicker";
-import {
-    HomeNavCenter,
-    HomeNavLeft,
-    HomeNavRight,
-} from "./react/HomeNavIslands";
+import Navbar from "./react/Navbar";
 
 export interface Props {
     leftHref?: string;
@@ -17,60 +12,12 @@ const {
     leftLabel = "Back",
     isHome = false,
 } = Astro.props;
-
-const islandSurface =
-    "pointer-events-auto bg-base-100/85 backdrop-blur-md border border-base-content/15 shadow-lg rounded-box flex items-center justify-center";
-const sideIsland = `${islandSurface} min-h-11 w-12 sm:w-36 px-1 sm:px-1.5 py-1`;
-const centerIsland = `${islandSurface} min-h-12 sm:min-h-14 min-w-36 sm:min-w-64 px-4 sm:px-6 py-1.5 sm:py-2`;
 ---
 
 <header class="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
-    <nav
-        aria-label="Main navigation"
-        class="pointer-events-none mx-auto w-full max-w-6xl grid grid-cols-[1fr_auto_1fr] items-center gap-2"
-    >
-        <div class="col-start-1 justify-self-start">
-            {isHome ? (
-                <HomeNavLeft client:load />
-            ) : (
-                <div class={sideIsland}>
-                    <a
-                        href={leftHref}
-                        aria-label={leftLabel}
-                        title={leftLabel}
-                        class="btn btn-ghost btn-sm gap-1.5 w-full justify-center px-0 sm:px-1"
-                    >
-                        <i
-                            class="ph ph-arrow-circle-left text-2xl shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span class="hidden sm:inline">{leftLabel}</span>
-                    </a>
-                </div>
-            )}
-        </div>
-        <div class="col-start-2 justify-self-center">
-            {isHome ? (
-                <HomeNavCenter client:load />
-            ) : (
-                <div class={centerIsland}>
-                    <a
-                        href="/"
-                        class="text-xl sm:text-2xl font-bold text-shadow-primary text-shadow-xs whitespace-nowrap"
-                    >
-                        Opening Guessr
-                    </a>
-                </div>
-            )}
-        </div>
-        <div class="col-start-3 justify-self-end">
-            {isHome ? (
-                <HomeNavRight client:load />
-            ) : (
-                <div class={sideIsland}>
-                    <ThemePicker client:idle />
-                </div>
-            )}
-        </div>
-    </nav>
+    {isHome ? (
+        <Navbar client:load isHome={true} />
+    ) : (
+        <Navbar client:idle leftHref={leftHref} leftLabel={leftLabel} />
+    )}
 </header>
