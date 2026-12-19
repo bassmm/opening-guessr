@@ -21,9 +21,17 @@ export async function resolveOpenings(entries, onProgress) {
     batches.push(entries.slice(i, i + BATCH_SIZE));
   }
 
+  let failedBatches = 0;
   for (let b = 0; b < batches.length; b++) {
     const batch = batches[b];
-    const themes = await queryAnimeThemes(batch.map((e) => e.mal_id));
+    let themes = [];
+    try {
+      themes = await queryAnimeThemes(batch.map((e) => e.mal_id), {
+        throwOnError: true,
+      });
+    } catch {
+      failedBatches++;
+    }
     const themesByMalId = mapThemesByMalId(themes);
 
     for (const entry of batch) {
@@ -49,6 +57,10 @@ export async function resolveOpenings(entries, onProgress) {
     if (onProgress) onProgress(b + 1, batches.length);
   }
 
+  if (batches.length > 0 && failedBatches === batches.length) {
+    throw new Error("Failed to reach AnimeThemes. Please try again.");
+  }
+
   return pool;
 }
 
@@ -61,7 +73,7 @@ export function readPoolCache(source, username) {
     const raw = localStorage.getItem(cacheKey(source, username));
     if (!raw) return null;
     const { ts, pool } = JSON.parse(raw);
-    if (!Array.isArray(pool) || Date.now() - ts > CACHE_TTL) return null;
+    if (!Array.isArray(pool) || pool.length === 0 || Date.now() - ts > CACHE_TTL) return null;
     return pool;
   } catch {
     return null;
@@ -73,6 +85,11 @@ const ENDPOINTS = {
   anilist: "/.netlify/functions/anilist-list",
 };
 
+/**
+ * @param {"mal" | "anilist"} source
+ * @param {string} username
+ * @param {{ force?: boolean; onProgress?: (done: number, total: number) => void }} [options]
+ */
 export async function loadPool(source, username, { force = false, onProgress } = {}) {
   if (!force) {
     const cached = readPoolCache(source, username);
@@ -90,13 +107,15 @@ export async function loadPool(source, username, { force = false, onProgress } =
 
   const pool = await resolveOpenings(entries, onProgress);
 
-  try {
-    localStorage.setItem(
-      cacheKey(source, username),
-      JSON.stringify({ ts: Date.now(), pool })
-    );
-  } catch {
-    // localStorage full/unavailable — caching is best-effort
+  if (pool.length > 0) {
+    try {
+      localStorage.setItem(
+        cacheKey(source, username),
+        JSON.stringify({ ts: Date.now(), pool })
+      );
+    } catch {
+      // localStorage full/unavailable — caching is best-effort
+    }
   }
 
   return pool;

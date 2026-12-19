@@ -1,57 +1,35 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import MenuScreen from "../components/MenuScreen.astro";
-import GameNavbar from "../components/GameNavbar.astro";
-import ModeToggle from "../components/ModeToggle.astro";
-import MediaPlayer from "../components/MediaPlayer.astro";
-import SearchInput from "../components/SearchInput.astro";
-import AnswerCard from "../components/AnswerCard.astro";
-import ResultScreen from "../components/ResultScreen.astro";
+import GameApp from "../components/react/game/GameApp";
+import { loadOpenings } from "../data/load-openings.js";
+import type { CompactOpeningMeta } from "../types/opening";
+
+const openings = await loadOpenings();
+const genreIndex = new Map<string, number>();
+const genreNames: string[] = [];
+const compactMeta: CompactOpeningMeta[] = openings.map(
+    (o: { mal_id: number; rank?: number | null; genres?: string[] }) => {
+        const idxs = (o.genres || []).map((g) => {
+            let i = genreIndex.get(g);
+            if (i === undefined) {
+                i = genreNames.length;
+                genreIndex.set(g, i);
+                genreNames.push(g);
+            }
+            return i;
+        });
+        return [o.mal_id, o.rank ?? null, idxs];
+    }
+);
 ---
 
 <Layout
     title="Opening Guessr - Anime Opening Quiz"
     description="Play a free anime opening quiz. Listen to anime theme songs, guess the anime, and test your knowledge with Opening Guessr."
 >
-    <div x-data="game()" class="min-h-screen flex flex-col">
-        <div
-            x-show="!appReady"
-            class="fixed inset-0 z-50 bg-base-200 flex items-center justify-center"
-        >
-            <p class="text-lg animate-pulse [animation-duration:2.5s]">
-                Loading...
-            </p>
-        </div>
-        <MenuScreen />
-
-        <template x-if="screen === 'playing'">
-            <div
-                x-transition.opacity.duration.200ms
-                class="min-h-screen bg-base-200 flex flex-col"
-            >
-                <GameNavbar />
-
-                <div
-                    class="flex-1 flex flex-col items-center px-4 py-6 sm:p-8 gap-6 sm:gap-8 max-w-3xl mx-auto w-full"
-                >
-                    <MediaPlayer />
-                    <ModeToggle />
-                    <div x-show="!answered" x-transition.duration.200ms class="w-full">
-                        <SearchInput />
-                    </div>
-
-                    <AnswerCard />
-                </div>
-            </div>
-        </template>
-
-        <template x-if="screen === 'result'">
-            <ResultScreen />
-        </template>
-    </div>
+    <GameApp
+        client:load
+        initialGenreNames={genreNames}
+        initialCompactMeta={compactMeta}
+    />
 </Layout>
-
-<script>
-    import "../scripts/slide-tabs.js";
-    import "../scripts/game.js";
-</script>

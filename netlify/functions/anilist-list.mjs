@@ -2,6 +2,8 @@
 // No key needed: MediaListCollection works unauthenticated for public lists
 // and returns the full list in one request, split by status and custom lists.
 
+import { fetchUpstreamWithRetry, json } from "../../src/lib/netlify-http.js";
+
 const ANILIST = "https://graphql.anilist.co";
 const INCLUDED_STATUSES = new Set([
   "CURRENT",
@@ -10,7 +12,6 @@ const INCLUDED_STATUSES = new Set([
   "DROPPED",
   "REPEATING",
 ]);
-const MAX_ATTEMPTS = 3;
 
 const QUERY = `query ($userName: String) {
   MediaListCollection(userName: $userName, type: ANIME) {
@@ -29,50 +30,17 @@ const QUERY = `query ($userName: String) {
   }
 }`;
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 async function fetchCollection(username) {
-  let lastStatus = null;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    let res;
-    try {
-      res = await fetch(ANILIST, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ query: QUERY, variables: { userName: username } }),
-      });
-    } catch {
-      lastStatus = null;
-      if (attempt < MAX_ATTEMPTS - 1) await sleep(1000 * 2 ** attempt);
-      continue;
-    }
-    if (res.status === 404) return { notFound: true };
-    if (res.status === 429 || res.status >= 500) {
-      lastStatus = res.status;
-      if (attempt < MAX_ATTEMPTS - 1) {
-        const retryAfter = parseInt(res.headers?.get("retry-after") || "", 10);
-        await sleep(
-          Number.isFinite(retryAfter)
-            ? Math.min(retryAfter * 1000, 60000)
-            : 1000 * 2 ** attempt
-        );
-      }
-      continue;
-    }
-    if (!res.ok) return { errorStatus: res.status };
-    const data = await res.json().catch(() => null);
-    return { lists: data?.data?.MediaListCollection?.lists || [] };
-  }
-  return lastStatus ? { errorStatus: lastStatus } : { unreachable: true };
+  const res = await fetchUpstreamWithRetry(ANILIST, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ query: QUERY, variables: { userName: username } }),
+  });
+  if (!res) return { unreachable: true };
+  if (res.status === 404) return { notFound: true };
+  if (!res.ok) return { errorStatus: res.status };
+  const data = await res.json().catch(() => null);
+  return { lists: data?.data?.MediaListCollection?.lists || [] };
 }
 
 function toEntries(lists) {

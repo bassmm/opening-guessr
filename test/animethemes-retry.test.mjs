@@ -1,6 +1,10 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchWithRetry } from "../src/lib/animethemes.js";
+import {
+  fetchWithRetry,
+  getDefaultHeaders,
+  queryAnimeThemes,
+} from "../src/lib/animethemes.js";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -48,4 +52,18 @@ test("fetchWithRetry recovers from a network throw", async () => {
   const res = await fetchWithRetry("https://example.test/graphql");
   assert.equal(res.status, 200);
   assert.equal(calls(), 2);
+});
+
+test("getDefaultHeaders sends User-Agent only in Node", () => {
+  assert.deepEqual(getDefaultHeaders(true), { "User-Agent": "OpeningGuessr/1.0" });
+  assert.deepEqual(getDefaultHeaders(false), {});
+});
+
+test("queryAnimeThemes throws when throwOnError is true and returns [] by default", async () => {
+  stubFetch([400]);
+  assert.deepEqual(await queryAnimeThemes([1]), []);
+  await assert.rejects(
+    () => queryAnimeThemes([1], { throwOnError: true }),
+    /Failed to reach AnimeThemes/
+  );
 });

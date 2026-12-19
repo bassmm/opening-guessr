@@ -9,6 +9,9 @@ function safeStorage() {
     }
 }
 
+/**
+ * @returns {Record<number, string>}
+ */
 export function readCache() {
     const ls = safeStorage();
     if (!ls) return {};

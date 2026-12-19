@@ -1,18 +1,12 @@
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import handler from "../netlify/functions/anilist-list.mjs";
+import { fakeRes } from "./helpers/fake-res.mjs";
 
-function fakeRes({ status = 200, body = {}, headers = {} } = {}) {
-  const h = new Map(
-    Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)])
-  );
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    headers: { get: (n) => h.get(n.toLowerCase()) ?? null },
-    json: async () => body,
-  };
-}
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 function req(username) {
   return { url: `http://localhost/.netlify/functions/anilist-list?username=${username}` };

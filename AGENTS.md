@@ -89,8 +89,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 # Frontend Guidelines
 
-- Design UI using only Daisy UI conponents (use context7 to look up components) as much as possible, avoid writing tailwind classes if a DaisyUI component exists that can be used.
-- Prioritise using exclusively alpine for interactivity. Avoid utilising custom javascript scripts as much as possible.
+- Use DaisyUI v5 and Tailwind CSS v4 for visual styling and theming (prefer DaisyUI visual components and theme tokens over custom CSS where available).
+- Use Astro for static pages and layouts (`FloatingNavbar`, content pages, `/anime/[slug]`) and React 19 + `@ui-sdk/react` for interactive components (Astro Islands); keep static content pages free of page-level React.
 
 
 # Graphify

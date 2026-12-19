@@ -14,29 +14,6 @@ export const STRIP_QUERY_PARAMS = [
   "ref_url",
 ];
 
-const STRIP_QUERY_PARAM_SET = new Set(STRIP_QUERY_PARAMS);
-
-/**
- * Strip noisy ad/social click-ID query params and hashes while keeping UTM parameters intact.
- */
-export function sanitizeAnalyticsPayload(
-  _type,
-  payload,
-  origin = "https://www.opguessr.com"
-) {
-  if (!payload || !payload.url) return payload;
-  try {
-    const url = new URL(payload.url, origin);
-    for (const key of Array.from(url.searchParams.keys())) {
-      if (STRIP_QUERY_PARAM_SET.has(key.toLowerCase())) {
-        url.searchParams.delete(key);
-      }
-    }
-    payload.url = url.pathname + url.search;
-  } catch {}
-  return payload;
-}
-
 /**
  * Safely send an Umami custom event when the tracker is loaded.
  */
