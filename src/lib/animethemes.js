@@ -3,9 +3,14 @@
 // and the browser MAL-pool resolver (src/scripts/mal-pool.js).
 // Keep this module environment-agnostic: no fs, no localStorage.
 
-// AnimeThemes sits behind Cloudflare and blocks default Node UAs;
-// browsers silently drop this header and send their own UA, which is fine.
-const H = { "User-Agent": "OpeningGuessr/1.0" };
+// AnimeThemes sits behind Cloudflare and blocks default Node UAs, while
+// Firefox/Safari honor custom User-Agent on fetch() and fail CORS preflight
+// because graphql.animethemes.moe only allows Content-Type and Authorization.
+export function getDefaultHeaders(
+  isNode = typeof process !== "undefined" && Boolean(process.versions?.node)
+) {
+  return isNode ? { "User-Agent": "OpeningGuessr/1.0" } : {};
+}
 const GRAPHQL = "https://graphql.animethemes.moe/";
 const MAX_RETRIES = 3;
 
@@ -31,14 +36,16 @@ const GQL_QUERY = `query ($id: [Int!]) {
   }
 }`;
 
-export function sleep(ms) {
+function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
 export async function fetchWithRetry(url, opts = {}, retries = MAX_RETRIES) {
+  const defaultHeaders = getDefaultHeaders();
+  const headers = { ...defaultHeaders, ...(opts.headers || {}) };
   for (let i = 0; i < retries; i++) {
     try {
-      const res = await fetch(url, { headers: H, ...opts });
+      const res = await fetch(url, { ...opts, headers });
       if (res.ok) return res;
       // The API intermittently returns 503s (and 408/429 under load):
       // retry those with backoff instead of giving up immediately.
@@ -73,25 +80,37 @@ export function pickOpEntry(animeData) {
   };
 }
 
-export async function queryAnimeThemes(malIds) {
+export async function queryAnimeThemes(malIds, { throwOnError = false } = {}) {
   const res = await fetchWithRetry(GRAPHQL, {
     method: "POST",
     headers: {
-      ...H,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
     body: JSON.stringify({ query: GQL_QUERY, variables: { id: malIds } }),
   });
-  if (!res) return [];
+  if (!res) {
+    if (throwOnError) {
+      throw new Error("Failed to reach AnimeThemes. Please try again.");
+    }
+    return [];
+  }
   const text = await res.text();
   let data;
   try {
     data = JSON.parse(text);
   } catch (e) {
+    if (throwOnError) {
+      throw new Error("Failed to reach AnimeThemes. Please try again.");
+    }
     return [];
   }
-  if (data.errors) return [];
+  if (data.errors) {
+    if (throwOnError) {
+      throw new Error("Failed to reach AnimeThemes. Please try again.");
+    }
+    return [];
+  }
   return data?.data?.findAnimeByExternalSite || [];
 }
 

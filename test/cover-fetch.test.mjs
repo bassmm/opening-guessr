@@ -1,18 +1,12 @@
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { fetchCover, fetchCovers } from "../src/scripts/cover-fetch.js";
+import { fetchCover } from "../src/scripts/cover-fetch.js";
+import { fakeRes } from "./helpers/fake-res.mjs";
 
-function fakeRes({ status = 200, body = {}, headers = {} } = {}) {
-  const h = new Map(
-    Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)])
-  );
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    headers: { get: (n) => h.get(n.toLowerCase()) ?? null },
-    json: async () => body,
-  };
-}
+const originalFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 const LIMIT = { "x-ratelimit-limit": "90", "x-ratelimit-remaining": "89" };
 
@@ -77,32 +71,6 @@ describe("fetchCover", () => {
       return fakeRes({ status: 400, headers: LIMIT, body: { data: null } });
     };
     assert.equal(await fetchCover(4), null);
-    assert.equal(calls, 1);
-  });
-});
-
-describe("fetchCovers", () => {
-  it("batches ids into one aliased query and maps results by id", async () => {
-    let calls = 0;
-    globalThis.fetch = async (_url, opts) => {
-      calls++;
-      const body = JSON.parse(opts.body);
-      assert.match(body.query, /m11:/);
-      assert.match(body.query, /m12:/);
-      return fakeRes({
-        headers: LIMIT,
-        body: {
-          data: {
-            m11: { coverImage: { extraLarge: "https://img/11.jpg" } },
-            m12: { coverImage: { extraLarge: "https://img/12.jpg" } },
-          },
-        },
-      });
-    };
-    assert.deepEqual(await fetchCovers([11, 12]), {
-      11: "https://img/11.jpg",
-      12: "https://img/12.jpg",
-    });
     assert.equal(calls, 1);
   });
 });

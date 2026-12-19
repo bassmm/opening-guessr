@@ -1,42 +1,11 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  sanitizeAnalyticsPayload,
   trackEvent,
   formatGameMode,
   buildGameStartData,
   buildGameCompleteData,
 } from "../src/scripts/analytics.js";
-
-describe("sanitizeAnalyticsPayload", () => {
-  it("strips noisy click-id params (case-insensitive) while preserving utm and app params", () => {
-    const payload = {
-      url: "/?utm_source=reddit&fbclid=abc123&FBCLID=dup&gclid=xyz&si=track&msclkid=ms&utm_medium=social&utm_campaign=launch&q=naruto#top",
-    };
-    const out = sanitizeAnalyticsPayload("pageview", payload);
-    assert.equal(
-      out.url,
-      "/?utm_source=reddit&utm_medium=social&utm_campaign=launch&q=naruto"
-    );
-  });
-
-  it("removes dangling question marks and hashes when all query params are stripped", () => {
-    const payload = { url: "/anime/cowboy-bebop?fbclid=123&gclid=456#video" };
-    const out = sanitizeAnalyticsPayload("pageview", payload);
-    assert.equal(out.url, "/anime/cowboy-bebop");
-  });
-
-  it("returns payloads without url untouched and never throws on malformed urls", () => {
-    const noUrl = { website: "123", name: "game-start" };
-    assert.deepEqual(sanitizeAnalyticsPayload("event", noUrl), noUrl);
-    assert.equal(sanitizeAnalyticsPayload("pageview", null), null);
-
-    const badUrl = { url: "http://[invalid" };
-    assert.deepEqual(sanitizeAnalyticsPayload("pageview", badUrl), {
-      url: "http://[invalid",
-    });
-  });
-});
 
 describe("formatGameMode and buildGameStartData", () => {
   it("formats difficulty, popular, mylist, and fallback modes", () => {

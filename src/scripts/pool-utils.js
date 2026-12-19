@@ -29,14 +29,17 @@ export function countGenres(list) {
     .map(([name, count]) => ({ name, count }));
 }
 
+/**
+ * @template {{ rank?: number | null; genres?: string[] }} T
+ * @param {T[]} source
+ * @param {{ rankMin?: number | null; rankMax?: number | null; genres?: string[] }} [options]
+ * @returns {T[]}
+ */
 export function filterPool(
   source,
-  { rankLimit = null, rankMin = null, rankMax = null, genres = [] } = {}
+  { rankMin = null, rankMax = null, genres = [] } = {}
 ) {
   return source.filter((d) => {
-    if (rankLimit !== null && (d.rank === null || d.rank > rankLimit)) {
-      return false;
-    }
     if (rankMax !== null && (d.rank === null || d.rank > rankMax)) {
       return false;
     }

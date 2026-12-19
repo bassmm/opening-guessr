@@ -69,6 +69,10 @@ function enqueue(body) {
   return run;
 }
 
+/**
+ * @param {number} malId
+ * @returns {Promise<string | null>}
+ */
 export function fetchCover(malId) {
   const existing = inFlight.get(malId);
   if (existing) return existing;
@@ -86,53 +90,4 @@ export function fetchCover(malId) {
   };
   p.then(cleanup, cleanup);
   return p;
-}
-
-export async function fetchCovers(malIds) {
-  const covers = {};
-  const pending = [];
-  const toFetch = [];
-  for (const id of new Set(malIds)) {
-    const existing = inFlight.get(id);
-    if (existing) {
-      pending.push(
-        existing.then((url) => {
-          if (url) covers[id] = url;
-        })
-      );
-    } else {
-      toFetch.push(id);
-    }
-  }
-  if (toFetch.length > 0) {
-    const resolvers = new Map();
-    for (const id of toFetch) {
-      let resolve;
-      const pr = new Promise((r) => {
-        resolve = r;
-      });
-      resolvers.set(id, { resolve, pr });
-      inFlight.set(id, pr);
-      pending.push(
-        pr.then((url) => {
-          if (url) covers[id] = url;
-        })
-      );
-    }
-    const fields = toFetch
-      .map(
-        (id) =>
-          `m${id}: Media(idMal: ${id}, type: ANIME) { coverImage { extraLarge } }`
-      )
-      .join("\n");
-    const data = await enqueue({ query: `query { ${fields} }` });
-    for (const id of toFetch) {
-      const url = data?.["m" + id]?.coverImage?.extraLarge || null;
-      const { resolve, pr } = resolvers.get(id);
-      resolve(url);
-      if (inFlight.get(id) === pr) inFlight.delete(id);
-    }
-  }
-  await Promise.all(pending);
-  return covers;
 }

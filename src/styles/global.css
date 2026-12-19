@@ -1,3 +1,4 @@
+@import "@ui-sdk/core/layer.css";
 @import "@fontsource/geist-pixel";
 @import "@phosphor-icons/web/regular";
 @import "tailwindcss";
@@ -10,10 +11,6 @@
 
 html {
   font-family: "Geist Pixel", sans-serif;
-}
-
-[x-cloak] {
-  display: none !important;
 }
 
 /* Use the DaisyUI select caret everywhere a custom dropdown needs one */
@@ -33,11 +30,6 @@ html {
   height: 4px;
   flex-shrink: 0;
   transition: transform 0.2s ease;
-}
-
-.dropdown:focus-within .select-caret,
-.dropdown.dropdown-open .select-caret {
-  transform: rotate(180deg);
 }
 
 .collapse-arrow > .collapse-title::after {
@@ -105,4 +97,54 @@ html {
 .plyr--video.plyr--clip .plyr__progress::after {
   left: calc(var(--max-percent, 100%) + 7px);
   width: calc(100% - var(--max-percent, 100%));
+}
+
+/* UI SDK Segmented Control indicator */
+[data-slot="segmented-control-indicator"] {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  transition-property: top, left, width, height;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-slot="segmented-control-indicator"]:not([data-visible]) {
+  opacity: 0;
+}
+
+[data-slot="segmented-control-indicator"][data-activation-direction="none"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="segmented-control-indicator"] {
+    transition: none;
+  }
+}
+
+/* UI SDK Progress indeterminate bar */
+@keyframes ui-sdk-progress-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+[data-slot="progress-indicator"][data-indeterminate] {
+  width: 35%;
+  animation: ui-sdk-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="progress-indicator"][data-indeterminate] {
+    width: 100%;
+    animation: none;
+  }
 }

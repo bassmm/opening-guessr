@@ -74,9 +74,5 @@ describe("checkStuckState", () => {
       checkStuckState({ ...base, stalledChecks: 2 }),
     ];
     assert.deepEqual(verdicts, ["wait", "wait", "show"]);
-    for (const v of verdicts) {
-      assert.notEqual(v, "failed");
-      assert.notEqual(v, "reload");
-    }
   });
 });

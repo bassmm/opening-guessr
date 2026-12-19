@@ -1,7 +1,6 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { loadOpenings } from "../../data/load-openings.js";
-import { readCache, writeEntry } from "../../scripts/cover-cache.js";
 
 export async function getStaticPaths() {
     const openings = await loadOpenings();
@@ -16,7 +15,6 @@ const displayName = anime.name_english || anime.name;
 const yearLabel = anime.year ? String(anime.year) : null;
 const title = `${displayName} | Opening Guessr`;
 const description = `Guess ${displayName}${yearLabel ? ` (${yearLabel})` : ""} from its opening theme${anime.song?.title ? ` — ${anime.song.title} by ${anime.song.artist || "unknown artist"}` : ""}. Test your anime knowledge with Opening Guessr.`;
-const cachedCover = readCache()[anime.mal_id] ?? null;
 
 const starSteps = [];
 for (let i = 1; i <= 10; i++) {
@@ -30,47 +28,29 @@ const roundedHalf =
     anime.score != null ? Math.round((anime.score / 2) * 2) / 2 : null;
 ---
 
-<Layout title={title} description={description}>
-    <div class="min-h-screen bg-base-200">
-        <div class="navbar bg-base-100 shadow-sm px-4 sm:px-6 py-3 min-h-16">
-            <div class="navbar-start">
-                <a href="/anime/" class="btn btn-ghost btn-sm">
-                    <i class="ph ph-arrow-circle-left text-3xl"></i>
-                    <span class="hidden sm:inline">All anime</span>
-                </a>
-            </div>
-            <div class="navbar-center">
-                <a
-                    href="/"
-                    class="text-3xl sm:text-4xl font-bold text-shadow-primary text-shadow-xs"
-                    >Opening Guessr</a
-                >
-            </div>
-            <div class="navbar-end"></div>
-        </div>
-
+<Layout
+    title={title}
+    description={description}
+    navLeftHref="/anime/"
+    navLeftLabel="All anime"
+>
+    <div class="min-h-screen bg-base-200 pt-20 sm:pt-24">
         <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-            <div class="card bg-base-100 shadow-xl">
+            <div class="card bg-base-100/85 backdrop-blur-md border border-base-content/15 shadow-lg rounded-box">
                 <div class="card-body gap-6">
                     <div class="flex flex-col sm:flex-row gap-6">
-                        <div
-                            class="relative shrink-0 mx-auto sm:mx-0 w-48 h-64"
-                            x-data="{ loaded: false }"
-                            x-init="loaded = document.getElementById('anime-cover').complete && document.getElementById('anime-cover').naturalWidth > 0"
-                        >
+                        <div class="relative shrink-0 mx-auto sm:mx-0 w-48 h-64">
                             <div
+                                id="anime-cover-skeleton"
                                 class="skeleton absolute inset-0 rounded-box"
-                                x-show="!loaded"
                             >
                             </div>
                             <img
                                 id="anime-cover"
                                 data-mal-id={anime.mal_id}
-                                src={anime.cover ?? cachedCover ?? undefined}
+                                src={anime.cover ?? undefined}
                                 alt={displayName}
-                                @load="loaded = true"
-                                class="absolute inset-0 h-full w-full object-cover rounded-box shadow-lg transition-opacity"
-                                :class="loaded ? 'opacity-100' : 'opacity-0'"
+                                class="absolute inset-0 h-full w-full object-cover rounded-box shadow-lg transition-opacity opacity-0"
                             />
                         </div>
                         <div class="flex-1">
@@ -223,7 +203,7 @@ const roundedHalf =
 
                         {
                             anime.video ? (
-                                <div class="w-full border rounded-box overflow-hidden">
+                                <div class="w-full border border-base-content/15 rounded-box overflow-hidden">
                                     <video
                                         id="anime-video"
                                         src={anime.video}
@@ -261,22 +241,36 @@ const roundedHalf =
         }
 
         const img = document.getElementById("anime-cover");
-        const malId = parseInt(img.getAttribute("data-mal-id"), 10);
-        const builtCover = img.getAttribute("src");
-        const cached = readCache()[malId];
-        if (builtCover) {
-            writeEntry(malId, builtCover);
-        } else if (cached) {
-            img.src = cached;
-        } else {
-            fetchCover(malId)
-                .then((url) => {
-                    if (url) {
-                        img.src = url;
-                        writeEntry(malId, url);
-                    }
-                })
-                .catch(() => {});
+        const skeleton = document.getElementById("anime-cover-skeleton");
+        const markLoaded = () => {
+            if (!img) return;
+            img.classList.remove("opacity-0");
+            img.classList.add("opacity-100");
+            if (skeleton) skeleton.hidden = true;
+        };
+        if (img) {
+            if (img.complete && img.naturalWidth > 0) {
+                markLoaded();
+            } else {
+                img.addEventListener("load", markLoaded, { once: true });
+            }
+            const malId = parseInt(img.getAttribute("data-mal-id") || "", 10);
+            const builtCover = img.getAttribute("src");
+            const cached = readCache()[malId];
+            if (builtCover) {
+                writeEntry(malId, builtCover);
+            } else if (cached) {
+                img.setAttribute("src", cached);
+            } else {
+                fetchCover(malId)
+                    .then((url) => {
+                        if (url) {
+                            img.setAttribute("src", url);
+                            writeEntry(malId, url);
+                        }
+                    })
+                    .catch(() => {});
+            }
         }
     </script>
 </Layout>

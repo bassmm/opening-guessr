@@ -1,224 +1,47 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import AnimeDirectory from "../../components/react/AnimeDirectory";
 import { loadOpenings } from "../../data/load-openings.js";
+import { countGenres } from "../../scripts/pool-utils.js";
+import type { DirectoryItem, GenreCount, Opening } from "../../types/opening";
 
-const openings = await loadOpenings();
+const openings = (await loadOpenings()) as Opening[];
+const initialItems: DirectoryItem[] = openings.slice(0, 50).map(
+    ({ mal_id, name, name_english, titles, rank, score, year, genres, cover, slug }) => ({
+        mal_id,
+        name,
+        name_english,
+        titles,
+        rank,
+        score,
+        year,
+        genres,
+        cover,
+        slug,
+    })
+);
+const initialGenres = countGenres(openings) as GenreCount[];
+
 const title = "Anime Directory - Browse Anime Openings | Opening Guessr";
 const description =
     "Browse every anime opening in Opening Guessr. Search by title, filter by genre, and sort by popularity, score, or year.";
 ---
 
-<Layout
-    title={title}
-    description={description}
->
-    <div
-        x-data={`directory(${JSON.stringify(openings)})`}
-        class="min-h-screen bg-base-200"
-    >
-        <div class="navbar bg-base-100 shadow-sm px-4 sm:px-6 py-3 min-h-16">
-            <div class="navbar-start">
-                <a href="/" class="btn btn-ghost btn-sm">
-                    <i class="ph ph-arrow-circle-left text-3xl"></i>
-                    <span class="hidden sm:inline">Back to game</span>
-                </a>
-            </div>
-            <div class="navbar-center">
-                <span class="text-3xl sm:text-4xl font-bold text-shadow-primary text-shadow-xs">Opening Guessr</span>
-            </div>
-            <div class="navbar-end"></div>
-        </div>
-
-        <main class="max-w-6xl mx-auto px-8 py-8">
+<Layout title={title} description={description}>
+    <div class="min-h-screen bg-base-200 pt-20 sm:pt-24">
+        <main class="max-w-6xl mx-auto px-4 sm:px-8 py-8">
             <h1 class="text-4xl font-bold">Anime Directory</h1>
             <p class="py-6 text-lg opacity-75">
                 Every anime opening in Opening Guessr. Search by title, filter
                 by genre, or sort by popularity, score, and year.
             </p>
 
-            <div
-                class="dropdown w-full"
-                :class="{ 'dropdown-open': dropdownOpen }"
-                @click.outside="dropdownOpen = false"
-            >
-                <div class="flex flex-row flex-wrap gap-4 items-start">
-                    <fieldset class="fieldset flex-1">
-                        <legend class="text-lg mb-1">Search</legend>
-                        <label class="input">
-                            <i class="ph ph-magnifying-glass"></i>
-                            <input
-                                type="search"
-                                x-model="query"
-                                placeholder="Search by title..."
-                                class="input input-bordered w-full"
-                            />
-                        </label>
-                        <p
-                            class="label text-sm opacity-75"
-                            x-cloak
-                            x-text="filtered.length + ' anime'"></p>
-                    </fieldset>
-                    <fieldset class="fieldset">
-                        <legend class="text-lg mb-1">Sort</legend>
-                        <select
-                            x-model="sortBy"
-                            class="select select-bordered select-md mr-2"
-                        >
-                            <option value="rank">Most popular</option>
-                            <option value="score">Highest score</option>
-                            <option value="year">Newest</option>
-                        </select>
-                    </fieldset>
-                    <fieldset class="fieldset">
-                        <legend class="text-lg mb-1">Genre</legend>
-                        <button
-                            tabindex="0"
-                            role="button"
-                            type="button"
-                            class="select select-bordered select-md mr-2"
-                            @click="dropdownOpen = !dropdownOpen"
-                        >
-                            <span>Filter by Genre(s)</span>
-                            <span
-                                class="badge badge-primary"
-                                x-cloak
-                                x-text="selectedGenres.length"
-                                x-show="selectedGenres.length > 0"
-                            ></span>
-                        </button>
-                    </fieldset>
-                </div>
-
-                <div
-                    tabindex="-1"
-                    class="dropdown-content w-full mt-2 bg-base-100 rounded-box shadow-sm p-4 z-50"
-                    x-cloak
-                    x-show="dropdownOpen"
-                >
-                    <input
-                        type="search"
-                        x-model="genreQuery"
-                        placeholder="Search genres..."
-                        class="input input-bordered input-sm w-full mb-2"
-                    />
-                    <form class="filter">
-                        <template x-for="g in filteredGenres" :key="g.name">
-                            <input
-                                class="btn btn-sm"
-                                type="checkbox"
-                                name="genre"
-                                :value="g.name"
-                                :checked="selectedGenres.includes(g.name)"
-                                @change="toggleGenre(g.name)"
-                                :aria-label="g.name + ' (' + g.count + ')'"
-                            />
-                        </template>
-                    </form>
-                </div>
-            </div>
-
-            <form
-                class="filter mt-4"
-                x-cloak
-                x-show="selectedGenres.length > 0 && !dropdownOpen"
-            >
-                <template x-for="g in selectedGenres" :key="g">
-                    <input
-                        class="btn btn-xs"
-                        type="checkbox"
-                        name="activeGenres"
-                        :value="g"
-                        :checked="true"
-                        @change="toggleGenre(g)"
-                        :aria-label="g"
-                    />
-                </template>
-                <input
-                    class="btn btn-xs btn-square"
-                    type="reset"
-                    value="×"
-                    @click="selectedGenres = []"
-                />
-            </form>
-
-            <ul
-                class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-10 mt-6"
-                x-cloak
-            >
-                {openings.map((a) => (
-                    <li x-show={`!narrowed || pageVisible[${a.mal_id}]`}>
-                        <a
-                            href={`/anime/${a.slug}/`}
-                            class="card"
-                        >
-                            <figure
-                                class="relative aspect-2/3 overflow-hidden bg-base-300 rounded-box"
-                            >
-                                <img
-                                    :src={`covers[${a.mal_id}]`}
-                                    alt={a.name_english || a.name}
-                                    :class={`coversLoaded[${a.mal_id}] ? 'opacity-100' : 'opacity-0'`}
-                                    @load={`coversLoaded[${a.mal_id}] = true`}
-                                    class="absolute inset-0 h-full w-full object-cover transition-opacity"
-                                    loading="lazy"
-                                />
-                                <div
-                                    class="absolute inset-0"
-                                    x-show={`!coversLoaded[${a.mal_id}]`}
-                                >
-                                    <div class="skeleton h-full w-full"></div>
-                                </div>
-                            </figure>
-                            <div class="card-body py-3 px-0.5 gap-1">
-                                <h2
-                                    class="card-title text-sm font-semibold leading-tight line-clamp-2"
-                                >
-                                    {a.name_english || a.name}
-                                </h2>
-                                <div
-                                    class="flex flex-wrap gap-1.5 text-xs opacity-75"
-                                >
-                                    {a.score != null && <span>{a.score}</span>}
-                                    {a.rank != null && <span>#{a.rank}</span>}
-                                    {a.year && <span>{a.year}</span>}
-                                </div>
-                            </div>
-                        </a>
-                    </li>
-                ))}
-            </ul>
-
-            <div
-                x-cloak
-                x-show="totalPages > 1"
-                class="flex justify-center mt-8"
-            >
-                <div class="join">
-                    <button
-                        class="join-item btn btn-outline btn-sm"
-                        :disabled="page <= 1"
-                        @click="prevPage()"
-                    >
-                        Previous
-                    </button>
-                    <button class="join-item btn btn-outline btn-sm" disabled>
-                        <span
-                            x-text="'Page ' + page + ' of ' + totalPages"
-                        ></span>
-                    </button>
-                    <button
-                        class="join-item btn btn-outline btn-sm"
-                        :disabled="page >= totalPages"
-                        @click="nextPage()"
-                    >
-                        Next
-                    </button>
-                </div>
-            </div>
+            <AnimeDirectory
+                client:load
+                initialItems={initialItems}
+                totalCount={openings.length}
+                initialGenres={initialGenres}
+            />
         </main>
     </div>
 </Layout>
-
-<script>
-    import "../../scripts/directory.js";
-</script>
