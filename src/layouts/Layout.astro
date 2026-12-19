@@ -3,17 +3,24 @@ import { SEO } from "astro-seo";
 import "../styles/global.css";
 import geistPixel from "@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2?url";
 import { STRIP_QUERY_PARAMS } from "../scripts/analytics.js";
+import FloatingNavbar from "../components/FloatingNavbar.astro";
 
 export interface Props {
     title?: string;
     description?: string;
     ogImage?: string;
+    navLeftHref?: string;
+    navLeftLabel?: string;
 }
+
+const isHome = Astro.url.pathname === "/";
 
 const {
     title = "Opening Guessr - Anime Opening Quiz",
     description = "Play a free anime opening quiz. Listen to anime theme songs, guess the anime, and test your knowledge with Opening Guessr.",
     ogImage,
+    navLeftHref = "/",
+    navLeftLabel = "Back",
 } = Astro.props;
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site).href;
@@ -138,56 +145,14 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
             async
             src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4299046309223342"
             crossorigin="anonymous"
-            defer
         ></script>
     </head>
     <body class="relative min-h-screen bg-base-200 text-base-content">
-        <div
-            class="dropdown dropdown-end absolute top-4 right-4 z-50"
-            :class="{ 'dropdown-open': open }"
-            x-data="{ open: false }"
-            @click.outside="open = false"
-        >
-            <button
-                tabindex="0"
-                role="button"
-                class="btn btn-sm btn-ghost btn-square"
-                aria-label="Theme selector"
-                @click="open = !open"
-            >
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke-width="2"
-                    stroke="currentColor"
-                    class="size-5"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42"
-                    ></path>
-                </svg>
-            </button>
-            <ul
-                tabindex="-1"
-                class="dropdown-content menu bg-base-100 rounded-box z-1 mt-2 w-44 p-2 shadow-xl border border-base-300 max-h-80 overflow-y-auto overflow-x-hidden flex-nowrap"
-            >
-                <template x-for="theme in $store.theme.themes" :key="theme">
-                    <li
-                        class="shrink-0"
-                        :class="{ 'menu-active': $store.theme.current === theme }"
-                    >
-                        <button
-                            class="justify-start text-left"
-                            @click="$store.theme.set(theme); open = false"
-                            x-text="theme"
-                        ></button>
-                    </li>
-                </template>
-            </ul>
-        </div>
+        <FloatingNavbar
+            leftHref={navLeftHref}
+            leftLabel={navLeftLabel}
+            isHome={isHome}
+        />
 
         <slot />
 
@@ -268,49 +233,3 @@ const ogImageUrl = ogImage ?? new URL("/opengraph.png", Astro.site).href;
         </footer>
     </body>
 </html>
-
-<script>
-    document.addEventListener("alpine:init", () => {
-        Alpine.store("theme", {
-            themes: [
-                "light",
-                "dark",
-                "cupcake",
-                "bumblebee",
-                "emerald",
-                "synthwave",
-                "retro",
-                "cyberpunk",
-                "valentine",
-                "halloween",
-                "garden",
-                "forest",
-                "lofi",
-                "wireframe",
-                "black",
-                "dracula",
-                "cmyk",
-                "autumn",
-                "lemonade",
-                "night",
-                "coffee",
-                "dim",
-                "nord",
-                "sunset",
-            ],
-            current:
-                document.documentElement.getAttribute("data-theme") ||
-                localStorage.getItem("openingGuessr_theme") ||
-                "dracula",
-            set(theme) {
-                this.current = theme;
-                localStorage.setItem("openingGuessr_theme", theme);
-            },
-        });
-
-        Alpine.effect(() => {
-            const theme = Alpine.store("theme").current;
-            document.documentElement.setAttribute("data-theme", theme);
-        });
-    });
-</script>

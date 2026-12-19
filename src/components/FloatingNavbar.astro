@@ -1,0 +1,23 @@
+---
+import Navbar from "./react/Navbar";
+
+export interface Props {
+    leftHref?: string;
+    leftLabel?: string;
+    isHome?: boolean;
+}
+
+const {
+    leftHref = "/",
+    leftLabel = "Back",
+    isHome = false,
+} = Astro.props;
+---
+
+<header class="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
+    {isHome ? (
+        <Navbar client:load isHome={true} />
+    ) : (
+        <Navbar client:idle leftHref={leftHref} leftLabel={leftLabel} />
+    )}
+</header>

@@ -1,16 +1,11 @@
 // Proxies the MyAnimeList official API (v2) for public user anime lists.
 // Keeps the MAL Client ID server-side; no OAuth needed for public lists.
 
+import { fetchUpstreamWithRetry, json } from "../../src/lib/netlify-http.js";
+
 const MAL_API = "https://api.myanimelist.net/v2";
 const ALLOWED_STATUSES = new Set(["completed", "watching", "on_hold", "dropped"]);
 const MAX_PAGES = 15; // 15 * 1000 entries safety cap
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 export default async (req) => {
   const clientId = process.env.MAL_CLIENT_ID;
@@ -29,10 +24,10 @@ export default async (req) => {
     `?fields=list_status,genres,main_picture&limit=1000&nsfw=true`;
 
   for (let page = 0; page < MAX_PAGES && url; page++) {
-    let res;
-    try {
-      res = await fetch(url, { headers: { "X-MAL-CLIENT-ID": clientId } });
-    } catch {
+    const res = await fetchUpstreamWithRetry(url, {
+      headers: { "X-MAL-CLIENT-ID": clientId },
+    });
+    if (!res) {
       return json({ error: "Failed to reach MyAnimeList" }, 502);
     }
 
@@ -46,7 +41,10 @@ export default async (req) => {
       return json({ error: `MyAnimeList returned status ${res.status}` }, 502);
     }
 
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
+    if (!data) {
+      return json({ error: "Invalid response from MyAnimeList" }, 502);
+    }
 
     for (const item of data.data || []) {
       const status = item.list_status?.status;

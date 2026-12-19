@@ -153,13 +153,6 @@ async function main() {
     .sort((a, b) => (a.rank || 999999) - (b.rank || 999999))
     .slice(0, TOTAL);
   fs.writeFileSync(path.join(outDir, "openings.json"), JSON.stringify(final));
-  // Small file for the menu: pool counts + genre filter need only rank/genres.
-  const meta = final.map((a) => ({
-    mal_id: a.mal_id,
-    rank: a.rank,
-    genres: a.genres,
-  }));
-  fs.writeFileSync(path.join(outDir, "openings-meta.json"), JSON.stringify(meta));
   console.log(`\nDone! ${final.length} openings saved (${skipped} skipped)`);
 }
 
