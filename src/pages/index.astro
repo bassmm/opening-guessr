@@ -1,8 +1,22 @@
 ---
+import { getCollection } from "astro:content";
 import Layout from "../layouts/Layout.astro";
 import GameApp from "../components/react/game/GameApp";
 import { loadOpenings } from "../data/load-openings.js";
-import type { CompactOpeningMeta } from "../types/opening";
+import type { CompactOpeningMeta, LatestChangelog } from "../types/opening";
+
+const changelogEntries = (await getCollection("changelogs")).sort(
+    (a, b) => b.data.date.getTime() - a.data.date.getTime()
+);
+const newest = changelogEntries[0];
+const latestChangelog: LatestChangelog | null = newest
+    ? {
+          title: newest.data.title,
+          summary: newest.data.summary,
+          tag: newest.data.tag,
+          date: newest.data.date.toISOString().slice(0, 10),
+      }
+    : null;
 
 const openings = await loadOpenings();
 const genreIndex = new Map<string, number>();
@@ -31,5 +45,6 @@ const compactMeta: CompactOpeningMeta[] = openings.map(
         client:load
         initialGenreNames={genreNames}
         initialCompactMeta={compactMeta}
+        latestChangelog={latestChangelog}
     />
 </Layout>

@@ -10,6 +10,9 @@ import sitemap from '@astrojs/sitemap';
 const NETLIFY_FUNCTIONS = new Map([
   ['/.netlify/functions/animelist', path.resolve(process.cwd(), 'netlify/functions/animelist.mjs')],
   ['/.netlify/functions/anilist-list', path.resolve(process.cwd(), 'netlify/functions/anilist-list.mjs')],
+  ['/.netlify/functions/community-submit', path.resolve(process.cwd(), 'netlify/functions/community-submit.mjs')],
+  ['/.netlify/functions/community-archive', path.resolve(process.cwd(), 'netlify/functions/community-archive.mjs')],
+  ['/.netlify/functions/community-score', path.resolve(process.cwd(), 'netlify/functions/community-score.mjs')],
 ]);
 
 function loadDotEnv() {
@@ -18,7 +21,8 @@ function loadDotEnv() {
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (match && !process.env[match[1]]) {
-      process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
+      const val = match[2].replace(/^["']|["']$/g, '').trim();
+      if (val) process.env[match[1]] = val;
     }
   }
 }
@@ -43,7 +47,30 @@ function netlifyFunctionsDevPlugin() {
         try {
           const stat = fs.statSync(fnPath);
           const mod = await import(`${pathToFileURL(fnPath).href}?t=${stat.mtimeMs}`);
-          const response = await mod.default(new Request(url.href, { method: req.method || 'GET' }));
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (Array.isArray(value)) {
+              for (const item of value) headers.append(key, item);
+            } else if (typeof value === 'string') {
+              headers.set(key, value);
+            }
+          }
+          if (!headers.has('x-nf-client-connection-ip')) {
+            headers.set('x-nf-client-connection-ip', req.socket?.remoteAddress || '127.0.0.1');
+          }
+          const method = (req.method || 'GET').toUpperCase();
+          /** @type {RequestInit} */
+          const init = { method, headers };
+          if (method !== 'GET' && method !== 'HEAD') {
+            const chunks = [];
+            for await (const chunk of req) {
+              chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+            }
+            if (chunks.length > 0) {
+              init.body = Buffer.concat(chunks);
+            }
+          }
+          const response = await mod.default(new Request(url.href, init));
           res.statusCode = response.status;
           response.headers.forEach((/** @type {string} */ value, /** @type {string} */ key) => {
             res.setHeader(key, value);

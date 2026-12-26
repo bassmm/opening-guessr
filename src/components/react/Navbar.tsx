@@ -52,9 +52,13 @@ export default function Navbar({
             className={PLAYING_SCORE_ISLAND}
             aria-live="polite"
           >
-            <span>
-              Score: <span className="text-primary">{hud.score}</span>
-            </span>
+            {hud.leftLabel ? (
+              <span>{hud.leftLabel}</span>
+            ) : (
+              <span>
+                Score: <span className="text-primary">{hud.score}</span>
+              </span>
+            )}
           </NavigationMenuItem>
         ) : isHome ? (
           <NavigationMenuItem className={SIDE_ISLAND}>
@@ -90,9 +94,15 @@ export default function Navbar({
         {hasCenter &&
           (isPlaying ? (
             <NavigationMenuItem className={PLAYING_CENTER_ISLAND}>
-              <span className="text-xl sm:text-2xl font-bold text-shadow-primary text-shadow-xs whitespace-nowrap">
-                Round {hud.round}/{hud.totalRounds}
-              </span>
+              {hud.scoreInCenter ? (
+                <span className="text-xl sm:text-2xl font-bold text-shadow-primary text-shadow-xs whitespace-nowrap">
+                  Score: <span className="text-primary">{hud.score}</span>
+                </span>
+              ) : (
+                <span className="text-xl sm:text-2xl font-bold text-shadow-primary text-shadow-xs whitespace-nowrap">
+                  Round {hud.round}/{hud.totalRounds}
+                </span>
+              )}
             </NavigationMenuItem>
           ) : (
             <NavigationMenuItem className={CENTER_ISLAND}>

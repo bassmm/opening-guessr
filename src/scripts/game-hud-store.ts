@@ -3,6 +3,8 @@ export interface GameHudState {
   round: number;
   totalRounds: number;
   score: number;
+  leftLabel?: string;
+  scoreInCenter?: boolean;
 }
 
 const DEFAULT_STATE: GameHudState = {
@@ -35,7 +37,9 @@ export function setGameHud(next: GameHudState): void {
     state.playing === next.playing &&
     state.round === next.round &&
     state.totalRounds === next.totalRounds &&
-    state.score === next.score
+    state.score === next.score &&
+    state.leftLabel === next.leftLabel &&
+    state.scoreInCenter === next.scoreInCenter
   ) {
     return;
   }

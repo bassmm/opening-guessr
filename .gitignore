@@ -41,3 +41,6 @@ deno.lock
 
 #playwright output
 .playwright-cli
+
+# local sqlite database for community dev
+.data/

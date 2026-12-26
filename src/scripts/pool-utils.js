@@ -68,6 +68,65 @@ export function matchTitles(pool, query) {
   return pool.filter((a) => titleKeys(a).some((t) => t.includes(q)));
 }
 
+export const DIFFICULTY_BOUNDS = {
+  easy: { rankMin: 1, rankMax: 250 },
+  medium: { rankMin: 251, rankMax: 1250 },
+  hard: { rankMin: 1251, rankMax: null },
+};
+
+export const DIFFICULTY_BADGES = {
+  easy: { label: "Easy", cls: "badge-success" },
+  medium: { label: "Medium", cls: "badge-warning" },
+  hard: { label: "Hard", cls: "badge-error" },
+  niche: { label: "Niche", cls: "badge-secondary" },
+};
+
+export function getDifficultyForRank(rank) {
+  if (rank == null || typeof rank !== "number" || !Number.isFinite(rank) || rank <= 0) {
+    return "niche";
+  }
+  if (rank <= DIFFICULTY_BOUNDS.easy.rankMax) return "easy";
+  if (rank <= DIFFICULTY_BOUNDS.medium.rankMax) return "medium";
+  return "hard";
+}
+
+export const COMMUNITY_AUDIO_TRIES = 4;
+
+export const COMMUNITY_MAX_GUESSES = {
+  easy: 5,
+  medium: 6,
+  hard: 7,
+  niche: 8,
+};
+
+export function getCommunityMaxGuesses(difficulty) {
+  return COMMUNITY_MAX_GUESSES[difficulty] ?? COMMUNITY_MAX_GUESSES.niche;
+}
+
+export function getCommunityGuessPenalty(difficulty) {
+  return Math.ceil(1000 / getCommunityMaxGuesses(difficulty));
+}
+
+export function getCommunityScore(difficulty, guessesUsed, won) {
+  if (!won) return 0;
+  const maxGuesses = getCommunityMaxGuesses(difficulty);
+  const clampedUsed = Math.min(maxGuesses, Math.max(1, Math.floor(Number(guessesUsed) || 1)));
+  return Math.max(0, 1000 - (clampedUsed - 1) * getCommunityGuessPenalty(difficulty));
+}
+
+export function getCommunityNextPoints(difficulty, consumed = 0) {
+  return getCommunityScore(difficulty, Math.max(0, Math.floor(Number(consumed) || 0)) + 1, true);
+}
+
+export function getCommunityScoreBuckets(difficulty) {
+  const maxGuesses = getCommunityMaxGuesses(difficulty);
+  const wonScores = [];
+  for (let used = maxGuesses; used >= 1; used--) {
+    wonScores.push(getCommunityScore(difficulty, used, true));
+  }
+  return [0, ...wonScores];
+}
+
 export function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

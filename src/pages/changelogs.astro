@@ -1,0 +1,73 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "../layouts/Layout.astro";
+
+const entries = (await getCollection("changelogs")).sort(
+    (a, b) => b.data.date.getTime() - a.data.date.getTime()
+);
+
+const rendered = await Promise.all(
+    entries.map(async (entry) => ({
+        entry,
+        Content: (await render(entry)).Content,
+    }))
+);
+
+const TAG_CLASS = {
+    New: "badge-primary",
+    Update: "badge-secondary",
+    Fix: "badge-info",
+} as const;
+
+const dateFmt = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+});
+
+const title = "Changelogs - Opening Guessr";
+const description =
+    "Latest feature updates, improvements, and bug fixes for Opening Guessr.";
+---
+
+<Layout title={title} description={description}>
+    <div class="min-h-screen bg-base-200 pt-20 sm:pt-24">
+        <main class="max-w-3xl mx-auto px-6 sm:px-8 py-10">
+            <h1 class="text-4xl font-bold mb-2">Changelogs</h1>
+            <p class="text-lg opacity-75 mb-8">
+                What&apos;s new, improved, and fixed in Opening Guessr.
+            </p>
+
+            <div class="flex flex-col gap-6">
+                {
+                    rendered.map(({ entry, Content }) => (
+                        <article class="card bg-base-100 border border-base-content/15 shadow-sm rounded-box">
+                            <div class="card-body gap-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span
+                                        class={`badge badge-sm ${TAG_CLASS[entry.data.tag]}`}
+                                    >
+                                        {entry.data.tag}
+                                    </span>
+                                    <time
+                                        datetime={entry.data.date.toISOString()}
+                                        class="text-xs opacity-60 tabular-nums"
+                                    >
+                                        {dateFmt.format(entry.data.date)}
+                                    </time>
+                                </div>
+                                <h2 class="text-2xl font-bold">
+                                    {entry.data.title}
+                                </h2>
+                                <div class="text-base [&>p]:leading-relaxed [&>p]:opacity-90 [&>p]:mb-4 [&>ul]:list-disc [&>ul]:list-inside [&>ul]:space-y-1.5 [&>ul]:opacity-85">
+                                    <Content />
+                                </div>
+                            </div>
+                        </article>
+                    ))
+                }
+            </div>
+        </main>
+    </div>
+</Layout>

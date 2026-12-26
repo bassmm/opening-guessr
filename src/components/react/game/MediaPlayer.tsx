@@ -10,6 +10,7 @@ interface MediaPlayerProps {
   current: Opening | null;
   pointsAudio: number;
   pointsVideo: number;
+  currentPoints?: number;
   playersReady: { audio: boolean; video: boolean };
   mediaStuck: boolean;
   onRetryMedia: () => void;
@@ -37,6 +38,7 @@ export default function MediaPlayer({
   current,
   pointsAudio,
   pointsVideo,
+  currentPoints,
   playersReady,
   mediaStuck,
   onRetryMedia,
@@ -57,6 +59,7 @@ export default function MediaPlayer({
 }: MediaPlayerProps) {
   const showAudio = mode === "audio" && !fullOpening;
   const showVideo = mode === "video" || fullOpening;
+  const activePts = currentPoints ?? (videoUnlocked ? pointsVideo : pointsAudio);
 
   return (
     <>
@@ -64,8 +67,8 @@ export default function MediaPlayer({
         <div className="text-center text-sm opacity-50 w-full">
           <span>
             {mode === "audio"
-              ? `Listen to the opening (${videoUnlocked ? pointsVideo : pointsAudio} pts)`
-              : `Watch the blurred opening (${pointsVideo} pts)`}
+              ? `Listen to the opening (${activePts} pts)`
+              : `Watch the blurred opening (${activePts} pts)`}
           </span>
         </div>
       )}

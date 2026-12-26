@@ -1,4 +1,5 @@
 import type { Opening, RoundResult } from "../../../types/opening";
+import { DIFFICULTY_BADGES } from "../../../scripts/pool-utils.js";
 
 interface AnswerCardProps {
   answered: boolean;
@@ -10,6 +11,7 @@ interface AnswerCardProps {
   results: RoundResult[];
   round: number;
   totalRounds: number;
+  continueLabel?: string;
   onNextRound: () => void;
 }
 
@@ -23,6 +25,7 @@ export default function AnswerCard({
   results,
   round,
   totalRounds,
+  continueLabel,
   onNextRound,
 }: AnswerCardProps) {
   if (!answered) return null;
@@ -85,6 +88,27 @@ export default function AnswerCard({
                   )}
                 </p>
               )}
+
+              {(current?.op_slug || current?.difficulty) && (
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  {current.op_slug && (
+                    <span className="badge badge-outline badge-sm">
+                      {current.op_slug}
+                    </span>
+                  )}
+                  {current.difficulty && (
+                    <span className={`badge badge-sm ${DIFFICULTY_BADGES[current.difficulty].cls}`}>
+                      {DIFFICULTY_BADGES[current.difficulty].label}
+                    </span>
+                  )}
+                  <span className="text-xs opacity-60">
+                    Submitted by {current.submitted_by || "Community"}
+                    {(current.submission_count ?? 1) > 1
+                      ? ` (+${(current.submission_count ?? 1) - 1} more)`
+                      : ""}
+                  </span>
+                </div>
+              )}
             </div>
 
             <p className="text-base opacity-70">{`+${latestPoints} points`}</p>
@@ -113,7 +137,7 @@ export default function AnswerCard({
           className="btn btn-primary btn-block btn-lg"
           onClick={onNextRound}
         >
-          <span>{round >= totalRounds ? "See Results" : "Next Round"}</span>
+          <span>{continueLabel ?? (round >= totalRounds ? "See Results" : "Next Round")}</span>
         </button>
       </div>
     </div>

@@ -201,8 +201,11 @@ export function useDataset(
       if (a?.slug && directorySlugs.has(a.slug)) {
         return `/anime/${a.slug}`;
       }
-      if (a?.mal_id) {
+      if (a?.mal_id != null) {
         return `https://myanimelist.net/anime/${a.mal_id}`;
+      }
+      if (a?.slug) {
+        return `https://animethemes.moe/anime/${a.slug}`;
       }
       return "#";
     },
