@@ -44,6 +44,7 @@ export function formatGameMode({
   if (listMode === "difficulty") return `difficulty:${difficultyLevel}`;
   if (listMode === "popular") return `popular:${difficulty}`;
   if (listMode === "mylist") return `mylist:${listSource}`;
+  if (listMode === "community") return "community";
   return String(listMode || "unknown");
 }
 

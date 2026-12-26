@@ -6,18 +6,19 @@ interface PlyrMediaProps {
   type: MediaType;
   initialSrc?: string | null;
   initialClip?: boolean;
+  preload?: "none" | "metadata" | "auto";
   blurred?: boolean;
   wrapperClassName?: string;
-  onElementAttached: (type: MediaType, el: HTMLMediaElement | null) => void;
-  onPlayerReady: (type: MediaType, el: HTMLMediaElement, player: PlyrInstance) => void;
-  onPlayerDestroy: (type: MediaType, player: PlyrInstance | null) => void;
-  onLoadedMetadata: (type: MediaType) => void;
-  onPlay: (type: MediaType) => void;
-  onPlaying: (type: MediaType) => void;
-  onPause: (type: MediaType) => void;
-  onWaitingOrStalled: (type: MediaType) => void;
-  onError: (type: MediaType) => void;
-  onPlayerClick: (type: MediaType, event: MouseEvent) => void;
+  onElementAttached?: (type: MediaType, el: HTMLMediaElement | null) => void;
+  onPlayerReady?: (type: MediaType, el: HTMLMediaElement, player: PlyrInstance) => void;
+  onPlayerDestroy?: (type: MediaType, player: PlyrInstance | null) => void;
+  onLoadedMetadata?: (type: MediaType) => void;
+  onPlay?: (type: MediaType) => void;
+  onPlaying?: (type: MediaType) => void;
+  onPause?: (type: MediaType) => void;
+  onWaitingOrStalled?: (type: MediaType) => void;
+  onError?: (type: MediaType) => void;
+  onPlayerClick?: (type: MediaType, event: MouseEvent) => void;
   clampSeek?: (el: HTMLVideoElement) => void;
   stopAtEnd?: (el: HTMLVideoElement) => void;
   restartIfNearEnd?: (el: HTMLVideoElement) => void;
@@ -27,6 +28,7 @@ export default function PlyrMedia({
   type,
   initialSrc = null,
   initialClip = false,
+  preload,
   blurred = false,
   wrapperClassName = "w-full",
   onElementAttached,
@@ -47,6 +49,8 @@ export default function PlyrMedia({
   initialSrcRef.current = initialSrc;
   const initialClipRef = useRef(initialClip);
   initialClipRef.current = initialClip;
+  const preloadRef = useRef(preload);
+  preloadRef.current = preload;
 
   const callbacksRef = useRef({
     onElementAttached,
@@ -89,7 +93,7 @@ export default function PlyrMedia({
 
       const el = document.createElement(type);
       el.controls = true;
-      el.preload = type === "video" && initialClipRef.current ? "metadata" : "auto";
+      el.preload = preloadRef.current ?? (type === "video" && initialClipRef.current ? "metadata" : "auto");
       el.className = type === "video" ? "w-full object-contain" : "w-full";
 
       if (type === "video") {
@@ -103,11 +107,11 @@ export default function PlyrMedia({
       }
 
       host.replaceChildren(el);
-      callbacksRef.current.onElementAttached(type, el);
+      callbacksRef.current.onElementAttached?.(type, el);
 
       el.addEventListener(
         "loadedmetadata",
-        () => callbacksRef.current.onLoadedMetadata(type),
+        () => callbacksRef.current.onLoadedMetadata?.(type),
         { signal }
       );
       el.addEventListener(
@@ -116,33 +120,33 @@ export default function PlyrMedia({
           if (type === "video") {
             callbacksRef.current.restartIfNearEnd?.(el as HTMLVideoElement);
           }
-          callbacksRef.current.onPlay(type);
+          callbacksRef.current.onPlay?.(type);
         },
         { signal }
       );
       el.addEventListener(
         "playing",
-        () => callbacksRef.current.onPlaying(type),
+        () => callbacksRef.current.onPlaying?.(type),
         { signal }
       );
       el.addEventListener(
         "pause",
-        () => callbacksRef.current.onPause(type),
+        () => callbacksRef.current.onPause?.(type),
         { signal }
       );
       el.addEventListener(
         "waiting",
-        () => callbacksRef.current.onWaitingOrStalled(type),
+        () => callbacksRef.current.onWaitingOrStalled?.(type),
         { signal }
       );
       el.addEventListener(
         "stalled",
-        () => callbacksRef.current.onWaitingOrStalled(type),
+        () => callbacksRef.current.onWaitingOrStalled?.(type),
         { signal }
       );
       el.addEventListener(
         "error",
-        () => callbacksRef.current.onError(type),
+        () => callbacksRef.current.onError?.(type),
         { signal }
       );
 
@@ -161,7 +165,7 @@ export default function PlyrMedia({
 
       host.addEventListener(
         "click",
-        (event) => callbacksRef.current.onPlayerClick(type, event),
+        (event) => callbacksRef.current.onPlayerClick?.(type, event),
         { signal }
       );
 
@@ -173,7 +177,7 @@ export default function PlyrMedia({
             return;
           }
           player = instance;
-          callbacksRef.current.onPlayerReady(type, el, instance);
+          callbacksRef.current.onPlayerReady?.(type, el, instance);
         }
       );
 
@@ -184,8 +188,8 @@ export default function PlyrMedia({
         player = null;
         el.pause();
         destroyPlyr(activePlayer);
-        callbacksRef.current.onPlayerDestroy(type, activePlayer);
-        callbacksRef.current.onElementAttached(type, null);
+        callbacksRef.current.onPlayerDestroy?.(type, activePlayer);
+        callbacksRef.current.onElementAttached?.(type, null);
         host.replaceChildren();
       };
     },

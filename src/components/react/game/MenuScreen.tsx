@@ -33,13 +33,17 @@ import {
   TooltipTrigger,
 } from "@ui-sdk/react/tooltip";
 import type {
+  CommunityDailyRecord,
   DifficultyLevel,
   GenreCount,
+  LatestChangelog,
   ListMode,
   ListSource,
   Opening,
   OpeningMeta,
 } from "../../../types/opening";
+import type { CommunityDayItem } from "../../../hooks/useCommunityDaily";
+import CommunityTabPanel from "../CommunityTabPanel";
 import {
   SEGMENTED_CONTROL_CLASS,
   SEGMENTED_CONTROL_ITEM_CLASS,
@@ -49,6 +53,7 @@ const LIST_MODE_ITEMS: { value: ListMode; label: string }[] = [
   { value: "difficulty", label: "Difficulty" },
   { value: "popular", label: "Popularity" },
   { value: "mylist", label: "My List" },
+  { value: "community", label: "Community" },
 ];
 
 const POPULARITY_OPTIONS = [
@@ -98,6 +103,19 @@ interface MenuScreenProps {
   pointsAudio: number;
   pointsVideo: number;
   onStartGame: () => void;
+  communityDays: CommunityDayItem[];
+  communityRecords: Record<string, CommunityDailyRecord>;
+  communitySelectedDate: string | null;
+  onSelectCommunityDate: (date: string) => void;
+  communityQueueCount: number;
+  communityTodayDate: string | null;
+  communityHasLoaded: boolean;
+  communityLoading: boolean;
+  communityError: string;
+  communityCountdown: string;
+  onRetryCommunity: () => void;
+  onPlayCommunityDay: (day: CommunityDayItem) => void;
+  latestChangelog?: LatestChangelog | null;
 }
 
 export default function MenuScreen({
@@ -128,18 +146,52 @@ export default function MenuScreen({
   pointsAudio,
   pointsVideo,
   onStartGame,
+  communityDays,
+  communityRecords,
+  communitySelectedDate,
+  onSelectCommunityDate,
+  communityQueueCount,
+  communityTodayDate,
+  communityHasLoaded,
+  communityLoading,
+  communityError,
+  communityCountdown,
+  onRetryCommunity,
+  onPlayCommunityDay,
+  latestChangelog = null,
 }: MenuScreenProps) {
   const [genreOpen, setGenreOpen] = useState(false);
   const genreFilterDisabled = listMode === "mylist" && listPool.length === 0;
+  const isCommunity = listMode === "community";
   const showInsufficientMessage =
+    !isCommunity &&
     filteredPoolCount < totalRounds &&
     (listMode === "mylist" ? listPool.length > 0 : dataset.length > 0);
 
+  const changelogTagClass =
+    latestChangelog?.tag === "New"
+      ? "badge-primary"
+      : latestChangelog?.tag === "Fix"
+        ? "badge-info"
+        : "badge-secondary";
+
   return (
     <div className="hero min-h-screen bg-base-200 pt-20 sm:pt-24">
-      <div className="hero-content max-w-2xl text-center">
-        <div className="max-w-2xl w-full min-w-0">
-          <div className="mb-12">
+      <div className="hero-content w-full max-w-[37rem] text-center">
+        <div className="w-full min-w-0">
+          <div className="mb-12 flex flex-col items-center">
+            {latestChangelog && (
+              <a
+                href="/changelogs"
+                className="mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-base-content/15 bg-base-100/85 px-3.5 py-1.5 text-xs sm:text-sm shadow-sm backdrop-blur-sm transition-colors hover:border-primary/50 hover:bg-base-100"
+              >
+                <span className={`badge badge-xs shrink-0 ${changelogTagClass}`}>
+                  {latestChangelog.tag}
+                </span>
+                <span className="truncate opacity-85">{latestChangelog.summary}</span>
+                <i className="ph ph-arrow-right text-xs opacity-60 shrink-0" aria-hidden="true" />
+              </a>
+            )}
             <h1 className="text-7xl font-bold text-shadow-primary text-shadow-sm text-shadow">
               Opening Guessr
             </h1>
@@ -167,7 +219,8 @@ export default function MenuScreen({
                 <SegmentedControlItem
                   key={item.value}
                   value={item.value}
-                  className={SEGMENTED_CONTROL_ITEM_CLASS}
+                  data-badge={item.value === "community" ? "New" : undefined}
+                  className={`${SEGMENTED_CONTROL_ITEM_CLASS}${item.value === "community" ? " feature-highlight" : ""}`}
                 >
                   {item.label}
                 </SegmentedControlItem>
@@ -467,83 +520,107 @@ export default function MenuScreen({
               </div>
             )}
 
-            <Collapsible
-              open={genreFilterDisabled ? false : genreOpen}
-              onOpenChange={(next) => {
-                if (!genreFilterDisabled) setGenreOpen(next);
-              }}
-              disabled={genreFilterDisabled}
-              className={`border border-base-content/20 bg-base-100 rounded-field text-left w-full max-w-[calc(var(--container-xl)-18px)] overflow-hidden ${
-                genreFilterDisabled ? "opacity-50" : ""
-              }`}
-            >
-              <CollapsibleTrigger
-                className={`w-full flex items-center justify-between px-4 py-3.5 font-medium text-left ${
-                  genreFilterDisabled ? "cursor-not-allowed" : "cursor-pointer"
+            {isCommunity && (
+              <CommunityTabPanel
+                days={communityDays}
+                records={communityRecords}
+                selectedDate={communitySelectedDate}
+                onSelectDate={onSelectCommunityDate}
+                queueCount={communityQueueCount}
+                todayDate={communityTodayDate}
+                hasLoaded={communityHasLoaded}
+                countdown={communityCountdown}
+                loading={communityLoading}
+                error={communityError}
+                onRetry={onRetryCommunity}
+                onPlayDay={onPlayCommunityDay}
+                playLoading={loading}
+              />
+            )}
+
+            {!isCommunity && (
+              <Collapsible
+                open={genreFilterDisabled ? false : genreOpen}
+                onOpenChange={(next) => {
+                  if (!genreFilterDisabled) setGenreOpen(next);
+                }}
+                disabled={genreFilterDisabled}
+                className={`border border-base-content/20 bg-base-100 rounded-field text-left w-full max-w-[calc(var(--container-xl)-18px)] overflow-hidden ${
+                  genreFilterDisabled ? "opacity-50" : ""
                 }`}
               >
-                {({ open }) => (
-                  <>
-                    <span className="flex items-center">
-                      <span>Filter by Genre (Optional)</span>
-                      {selectedGenres.length > 0 && (
-                        <span className="badge badge-primary ml-2">
-                          {selectedGenres.length}
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={`select-caret transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-                      aria-hidden="true"
-                    />
-                  </>
-                )}
-              </CollapsibleTrigger>
-              <CollapsiblePanel className="px-4 pb-4 max-h-60 overflow-y-auto overflow-x-hidden [contain:inline-size]">
-                <ToggleGroup
-                  multiple
-                  value={selectedGenres}
-                  onValueChange={onSelectedGenresChange}
-                  aria-label="Filter by genre"
-                  className="flex flex-wrap gap-2 justify-start"
+                <CollapsibleTrigger
+                  className={`w-full flex items-center justify-between px-4 py-3.5 font-medium text-left ${
+                    genreFilterDisabled ? "cursor-not-allowed" : "cursor-pointer"
+                  }`}
                 >
-                  {activeGenres.map((g) => (
-                    <Toggle
-                      key={g.name}
-                      value={g.name}
-                      className={({ pressed }) =>
-                        `btn btn-xs sm:btn-sm ${pressed ? "btn-primary" : "btn-outline"}`
-                      }
-                    >
-                      <span>{g.name}</span>
-                      <span className="opacity-60 text-xs">({g.count})</span>
-                    </Toggle>
-                  ))}
-                </ToggleGroup>
-              </CollapsiblePanel>
-            </Collapsible>
+                  {({ open }) => (
+                    <>
+                      <span className="flex items-center">
+                        <span>Filter by Genre (Optional)</span>
+                        {selectedGenres.length > 0 && (
+                          <span className="badge badge-primary ml-2">
+                            {selectedGenres.length}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`select-caret transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </>
+                  )}
+                </CollapsibleTrigger>
+                <CollapsiblePanel className="px-4 pb-4 max-h-60 overflow-y-auto overflow-x-hidden [contain:inline-size]">
+                  <ToggleGroup
+                    multiple
+                    value={selectedGenres}
+                    onValueChange={onSelectedGenresChange}
+                    aria-label="Filter by genre"
+                    className="flex flex-wrap gap-2 justify-start"
+                  >
+                    {activeGenres.map((g) => (
+                      <Toggle
+                        key={g.name}
+                        value={g.name}
+                        className={({ pressed }) =>
+                          `btn btn-xs sm:btn-sm ${pressed ? "btn-primary" : "btn-outline"}`
+                        }
+                      >
+                        <span>{g.name}</span>
+                        <span className="opacity-60 text-xs">({g.count})</span>
+                      </Toggle>
+                    ))}
+                  </ToggleGroup>
+                </CollapsiblePanel>
+              </Collapsible>
+            )}
 
-            <div className="text-sm opacity-75 flex justify-between px-1">
-              <span>Matching anime in pool:</span>
-              <span className="font-bold">{filteredPoolCount}</span>
-            </div>
+            {!isCommunity && (
+              <div className="text-sm opacity-75 flex justify-between px-1">
+                <span>Matching anime in pool:</span>
+                <span className="font-bold">{filteredPoolCount}</span>
+              </div>
+            )}
 
             {dataError && (
               <p className="text-error text-sm text-center">{dataError}</p>
             )}
 
-            <button
-              type="button"
-              className="btn btn-primary btn-block btn-lg text-lg"
-              onClick={onStartGame}
-              disabled={loading || listLoading || filteredPoolCount < totalRounds}
-            >
-              {!loading ? (
-                <span>Start Game</span>
-              ) : (
-                <span className="loading loading-spinner"></span>
-              )}
-            </button>
+            {!isCommunity && (
+              <button
+                type="button"
+                className="btn btn-primary btn-block btn-lg text-lg"
+                onClick={onStartGame}
+                disabled={loading || listLoading || filteredPoolCount < totalRounds}
+              >
+                {loading ? (
+                  <span className="loading loading-spinner"></span>
+                ) : (
+                  <span>Start Game</span>
+                )}
+              </button>
+            )}
 
             <a
               href="/anime/"
@@ -567,8 +644,9 @@ export default function MenuScreen({
 
           <div className="mt-12 text-lg opacity-60">
             <p>
-              5 rounds · Audio mode: {pointsAudio} pts · Video mode:{" "}
-              {pointsVideo} pts
+              {isCommunity
+                ? "Daily community pick · 5–8 tries by difficulty · Video unlocks after 4 tries"
+                : `5 rounds · Audio mode: ${pointsAudio} pts · Video mode: ${pointsVideo} pts`}
             </p>
             <div className="flex gap-4 justify-center mt-4">
               <kbd className="kbd kbd-lg">Enter</kbd>

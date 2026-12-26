@@ -19,7 +19,8 @@ interface SearchResult {
 interface SearchComboboxProps {
   pool: Opening[];
   guess: string;
-  invalidGuess: boolean;
+  invalidGuess: boolean | string;
+  disableEmptySubmit?: boolean;
   onGuessChange: (value: string) => void;
   onSubmit: (value: string) => void;
 }
@@ -28,9 +29,15 @@ export default function SearchCombobox({
   pool,
   guess,
   invalidGuess,
+  disableEmptySubmit = false,
   onGuessChange,
   onSubmit,
 }: SearchComboboxProps) {
+  const isInvalid = Boolean(invalidGuess);
+  const errorMessage =
+    typeof invalidGuess === "string"
+      ? invalidGuess
+      : "Type or select a valid anime name from the suggestions";
   const deferredGuess = useDeferredValue(guess);
   const controller = useMemo(() => createAutocompleteController(), []);
   const pendingSubmitRef = useRef<string | null>(null);
@@ -52,7 +59,7 @@ export default function SearchCombobox({
   }, [deferredGuess, pool]);
 
   return (
-    <Field invalid={invalidGuess ? true : undefined} className="w-full">
+    <Field invalid={isInvalid ? true : undefined} className="w-full">
       <div className="flex gap-2">
         <Autocomplete
           value={guess}
@@ -74,6 +81,7 @@ export default function SearchCombobox({
             const valueToSubmit = pendingSubmitRef.current ?? submittedValue;
             pendingSubmitRef.current = null;
             controller.close();
+            if (disableEmptySubmit && !valueToSubmit.trim()) return;
             onSubmit(valueToSubmit);
           }}
         >
@@ -81,7 +89,7 @@ export default function SearchCombobox({
             <AutocompleteInput
               aria-label="Anime name guess"
               placeholder="Type anime name..."
-              className={`input input-bordered w-full ${invalidGuess ? "input-error" : ""}`}
+              className={`input input-bordered w-full ${isInvalid ? "input-error" : ""}`}
             />
           </div>
           <AutocompleteContent
@@ -120,14 +128,14 @@ export default function SearchCombobox({
           type="button"
           className="btn btn-primary px-6"
           onClick={() => onSubmit(guess)}
-          disabled={invalidGuess}
+          disabled={isInvalid || (disableEmptySubmit && !guess.trim())}
         >
           Guess
         </button>
       </div>
-      {invalidGuess && (
+      {isInvalid && (
         <FieldError match className="text-sm text-error mt-1">
-          Type or select a valid anime name from the suggestions
+          {errorMessage}
         </FieldError>
       )}
     </Field>

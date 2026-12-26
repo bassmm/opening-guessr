@@ -1,0 +1,35 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SubmitOpeningPage from "../components/react/SubmitOpeningPage";
+import { loadOpenings } from "../data/load-openings.js";
+
+const openings = await loadOpenings();
+const malIdRanks: [number, number | null][] = openings
+    .filter((o: { mal_id?: number | null }) => typeof o.mal_id === "number")
+    .map((o: { mal_id: number; rank?: number | null }) => [
+        o.mal_id,
+        typeof o.rank === "number" ? o.rank : null,
+    ]);
+
+const title = "Submit an Opening - Opening Guessr";
+const description =
+    "Search AnimeThemes, preview an anime opening, and submit it to the Opening Guessr Community Favorites queue.";
+---
+
+<Layout
+    title={title}
+    description={description}
+    navLeftHref="/?mode=community"
+    navLeftLabel="Back"
+>
+    <div class="min-h-screen bg-base-200 pt-20 sm:pt-24">
+        <main class="max-w-2xl mx-auto px-4 sm:px-6 py-8">
+            <h1 class="text-3xl sm:text-4xl font-bold mb-2">Submit an Opening</h1>
+            <p class="text-sm sm:text-base opacity-75 mb-6">
+                Search AnimeThemes, preview the opening, and add it to the daily queue.
+            </p>
+
+            <SubmitOpeningPage client:load malIdRanks={malIdRanks} />
+        </main>
+    </div>
+</Layout>
